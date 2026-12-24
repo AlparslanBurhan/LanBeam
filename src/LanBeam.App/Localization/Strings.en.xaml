@@ -36,6 +36,7 @@
     <s:String x:Key="Str_StateVerifying">Verifying…</s:String>
     <s:String x:Key="Str_StateCompleted">Completed ✓</s:String>
     <s:String x:Key="Str_StateRejected">Rejected</s:String>
+    <s:String x:Key="Str_StateRejectedFormat">Rejected: {0}</s:String>
     <s:String x:Key="Str_StateCancelled">Cancelled</s:String>
     <s:String x:Key="Str_StateFailedFormat">Error: {0}</s:String>
     <s:String x:Key="Str_Pause">Pause</s:String>
@@ -119,6 +120,7 @@ Data folder: {1}</s:String>
     <s:String x:Key="Str_OpenLanBeam">Open LanBeam</s:String>
     <s:String x:Key="Str_Exit">Exit</s:String>
     <s:String x:Key="Str_UnexpectedErrorFormat">Unexpected error: {0}</s:String>
+    <s:String x:Key="Str_PortInUseFormat">LanBeam could not open its network port (TCP {0} / UDP {1}): {2} It cannot receive files or see other devices. Close the program using the port, or choose another port in Settings and restart LanBeam.</s:String>
 
     <!-- Firewall -->
     <s:String x:Key="Str_FirewallTitle">LanBeam — Firewall</s:String>

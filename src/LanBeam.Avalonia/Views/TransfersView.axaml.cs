@@ -30,13 +30,14 @@ public partial class TransfersView : UserControl
 
     private void ClearFinished_Click(object? sender, RoutedEventArgs e)
     {
-        foreach (var item in App.MainVm.Transfers.Where(t => t.Handle.IsFinished).ToList())
+        // CanCancel: alıcıda "Gönderen duraklattı" satırı da kapanmış oturumdur, temizlenebilmeli.
+        foreach (var item in App.MainVm.Transfers.Where(t => !t.Handle.CanCancel).ToList())
             App.MainVm.Transfers.Remove(item);
     }
 
     private void Remove_Click(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is TransferItemViewModel item && item.Handle.IsFinished)
+        if ((sender as Control)?.DataContext is TransferItemViewModel item && !item.Handle.CanCancel)
             App.MainVm.Transfers.Remove(item);
     }
 }

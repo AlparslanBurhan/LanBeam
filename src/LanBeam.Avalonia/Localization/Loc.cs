@@ -67,6 +67,7 @@ public static class Loc
         ["Str_StateVerifying"] = ("Doğrulanıyor…", "Verifying…"),
         ["Str_StateCompleted"] = ("Tamamlandı ✓", "Completed ✓"),
         ["Str_StateRejected"] = ("Reddedildi", "Rejected"),
+        ["Str_StateRejectedFormat"] = ("Reddedildi: {0}", "Rejected: {0}"),
         ["Str_StateCancelled"] = ("İptal edildi", "Cancelled"),
         ["Str_StateFailedFormat"] = ("Hata: {0}", "Error: {0}"),
         ["Str_Pause"] = ("Duraklat", "Pause"),
@@ -113,6 +114,7 @@ public static class Loc
         ["Str_Reject"] = ("Reddet", "Reject"),
         ["Str_Accept"] = ("Kabul Et", "Accept"),
         ["Str_ChooseSaveFolder"] = ("Dosyalar nereye kaydedilsin?", "Where should the files be saved?"),
+        ["Str_FolderCreateFailedFormat"] = ("Klasör oluşturulamadı: {0}", "Could not create folder: {0}"),
 
         ["Str_PairingTitle"] = ("Cihaz eşleştirme", "Device pairing"),
         ["Str_PairingInfoFormat"] = ("«{0}» bu cihazla eşleşmek istiyor. Aşağıdaki kodu yalnızca o cihazda girin.", "«{0}» wants to pair with this device. Enter the code below only on that device."),
@@ -135,6 +137,7 @@ public static class Loc
         ["Str_TrayTooltip"] = ("LanBeam — LAN dosya transferi", "LanBeam — LAN file transfer"),
         ["Str_OpenLanBeam"] = ("LanBeam'i Aç", "Open LanBeam"),
         ["Str_Exit"] = ("Çıkış", "Exit"),
+        ["Str_PortInUseFormat"] = ("LanBeam ağ portunu açamadı (TCP {0} / UDP {1}): {2} Dosya alamaz ve diğer cihazları göremez. Portu kullanan programı kapatın ya da Ayarlar'dan başka bir port seçip LanBeam'i yeniden başlatın.", "LanBeam could not open its network port (TCP {0} / UDP {1}): {2} It cannot receive files or see other devices. Close the program using the port, or choose another port in Settings and restart LanBeam."),
 
         ["Str_ChooseDownloadFolder"] = ("Varsayılan indirme klasörünü seçin", "Choose the default download folder"),
         ["Str_PickFilesTitleFormat"] = ("{0} cihazına gönderilecek dosyaları seçin", "Choose files to send to {0}"),

@@ -38,10 +38,10 @@ public static class CertificateManager
         {
             try
             {
-                byte[] pfx = Unprotect(File.ReadAllBytes(path));
+                byte[] pfx = Unprotect(Settings.SettingsStore.ReadWithRetry(() => File.ReadAllBytes(path)));
                 return new X509Certificate2(pfx, (string?)null, LoadFlags);
             }
-            catch (Exception)
+            catch (Exception ex) when (ex is not IOException)
             {
                 // Bozulmuş/başka kullanıcıya ait dosya: yeniden üret. Eski eşleşmeler geçersiz olur
                 // ama uygulama çalışmaya devam eder.

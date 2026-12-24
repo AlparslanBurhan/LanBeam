@@ -61,9 +61,10 @@ public sealed class TransferListener : IDisposable
     public void Start(int port)
     {
         if (_listener is not null) return;
+        var listener = new TcpListener(IPAddress.Any, port);
+        listener.Start(); // port doluysa burada fırlatır; dinleyici "başlamış" görünmesin
+        _listener = listener;
         _cts = new CancellationTokenSource();
-        _listener = new TcpListener(IPAddress.Any, port);
-        _listener.Start();
         _ = Task.Run(() => AcceptLoopAsync(_cts.Token));
     }
 
@@ -461,51 +462,70 @@ public sealed class TransferListener : IDisposable
 
             Task<string?> completionTask = session.Completion;
             Task cancelledTask = Task.Delay(Timeout.Infinite, sessionCts.Token);
-            Task finished = await Task.WhenAny(completionTask, cancelledTask).ConfigureAwait(false);
+            await Task.WhenAny(completionTask, cancelledTask).ConfigureAwait(false);
 
-            if (finished == cancelledTask && handle.CancellationToken.IsCancellationRequested)
+            if (handle.CancellationToken.IsCancellationRequested && completionTask is not { IsCompleted: true, Result: null })
             {
                 session.Fail("Transfer iptal edildi.", autoResume: false);
-                try
-                {
-                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-                    await channel.SendAsync(MessageTypes.Cancel, timeout.Token).ConfigureAwait(false);
-                }
-                catch (Exception) { }
+                await SendLastWordAsync<object?>(channel, MessageTypes.Cancel, null).ConfigureAwait(false);
                 handle.SetState(TransferState.Cancelled, "Transfer iptal edildi.");
+                await WaitForSenderToCloseAsync(2000).ConfigureAwait(false);
                 return;
             }
 
             string? failure = await completionTask.ConfigureAwait(false);
             if (failure is null)
             {
-                await channel.SendAsync(MessageTypes.Progress,
-                    new ProgressMessage(handle.BytesTransferred), ct).ConfigureAwait(false);
-                await channel.SendAsync(MessageTypes.Complete, ct).ConfigureAwait(false);
+                // Dosyalar tamam: bildirim gönderene ulaşmasa da bu transfer bitti.
                 handle.SetState(TransferState.Completed);
+                await SendLastWordAsync(channel, MessageTypes.Progress, new ProgressMessage(handle.BytesTransferred))
+                    .ConfigureAwait(false);
+                await SendLastWordAsync<object?>(channel, MessageTypes.Complete, null).ConfigureAwait(false);
+                // Küçük dosyada 0.4.0 gönderen kalan veri bağlantılarını hâlâ kuruyor olabilir. Oturum
+                // hemen silinirse onlar reddedilir ve gönderen "Aktarılıyor"da asılı kalır.
+                await WaitForSenderToCloseAsync(5000).ConfigureAwait(false);
                 return;
             }
 
+            // Yerel hata (ör. disk dolu) ise gönderen boşuna yeniden denemesin, nedeni görsün. Ağ
+            // kopmasında hata mesajı yollama: gönderen onu kalıcı sayar, oysa yeniden bağlanabilir.
+            if (session.IsLocalFailure)
+            {
+                await SendLastWordAsync(channel, MessageTypes.Error, new ErrorMessage(failure)).ConfigureAwait(false);
+                handle.SetState(TransferState.Failed, failure);
+                await WaitForSenderToCloseAsync(2000).ConfigureAwait(false);
+                return;
+            }
             // Gönderen duraklatınca/iptal edince veri akışı kontrol mesajından önce kopabilir:
             // nedeni doğru göstermek için o mesajı kısa süre bekle.
-            await Task.WhenAny(controlLoop, Task.Delay(1000)).ConfigureAwait(false);
-            if (endState == TransferState.Failed)
-            {
-                // Yerel hata (ör. disk dolu) ise gönderen boşuna yeniden denemesin, nedeni görsün.
-                try
-                {
-                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-                    await channel.SendAsync(MessageTypes.Error, new ErrorMessage(failure), timeout.Token)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception) { }
-            }
+            await WaitForSenderToCloseAsync(1000).ConfigureAwait(false);
             handle.SetState(endState, failure);
+
+            // Oturum kapanınca veri soketleri de kopar. Gönderen bunu son mesajımızdan önce görürse
+            // ağ kopması sanıp yeniden bağlanır: önce o kontrol bağlantısını kapatsın.
+            Task WaitForSenderToCloseAsync(int timeoutMs) => Task.WhenAny(controlLoop, Task.Delay(timeoutMs, ct));
         }
         finally
         {
             _sessions.TryRemove(session.SessionId, out _);
+            // Kabul mesajı gönderilemeden kopan bağlantı: satır "Aktarılıyor"da, uyku engeli açık kalmasın.
+            if (handle.IsBusy)
+            {
+                session.Fail("Bağlantı koptu.");
+                handle.SetState(TransferState.Failed, "Bağlantı koptu.");
+            }
         }
+    }
+
+    /// <summary>Oturum kapanırken karşı tarafa son mesaj; bağlantı zaten kopmuş olabilir.</summary>
+    private static async Task SendLastWordAsync<T>(JsonChannel channel, string type, T body)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await channel.SendAsync(type, body, timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception) { }
     }
 
     /// <summary>Teklifi kabul etmeden önce doğrular. Sorun varsa reddetme nedenini, yoksa null döner.</summary>
@@ -517,9 +537,26 @@ public sealed class TransferListener : IDisposable
         if (offer.Files.Any(f => f.Size < 0))
             return "Geçersiz dosya boyutu (negatif).";
 
+        // Onay penceresi ve disk alanı denetimi TotalBytes'a dayanır; dosyaların gerçek toplamı olmalı.
+        long total = 0;
+        foreach (FileEntry f in offer.Files)
+        {
+            if (f.Size > offer.TotalBytes - total)
+                return "Teklifteki toplam boyut dosyalarla uyuşmuyor.";
+            total += f.Size;
+        }
+        if (total != offer.TotalBytes)
+            return "Teklifteki toplam boyut dosyalarla uyuşmuyor.";
+
         // Yinelenen fileId → alıcıda sessiz veri kaybına yol açar; reddet.
         if (offer.Files.Select(f => f.Id).Distinct().Count() != offer.Files.Count)
             return "Teklifte yinelenen dosya kimliği var.";
+
+        // Aynı yola düşen iki dosya birbirini sessizce ezer (0.4.0, farklı klasörlerden aynı adlı
+        // dosyaları böyle gönderiyor; büyük/küçük harfe duyarsız diskte "A.txt" ile "a.txt" de aynıdır).
+        var paths = new HashSet<string>(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+        if (offer.Files.FirstOrDefault(f => !paths.Add(f.RelativePath)) is { } twin)
+            return $"Teklifte aynı ada sahip birden çok dosya var, ayrı ayrı gönderin: {twin.RelativePath}";
 
         // Yol hatası transfer ortasında değil, baştan anlaşılır bir nedenle reddedilsin.
         try
@@ -540,7 +577,10 @@ public sealed class TransferListener : IDisposable
     {
         try
         {
-            string? root = Path.GetPathRoot(Path.GetFullPath(destination));
+            // macOS/Linux'ta kök hep "/" olduğundan harici disk yerine sistem diski ölçülürdü;
+            // orada DriveInfo klasör yolunu kabul edip onun bulunduğu birimi verir.
+            string full = Path.GetFullPath(destination);
+            string? root = OperatingSystem.IsWindows() ? Path.GetPathRoot(full) : full;
             if (!string.IsNullOrEmpty(root))
             {
                 long free = new DriveInfo(root).AvailableFreeSpace;
@@ -570,16 +610,16 @@ public sealed class TransferListener : IDisposable
         await channel.SendAsync(MessageTypes.HelloAck,
             new HelloAckMessage(_deviceId, _deviceName(), true), ct).ConfigureAwait(false);
 
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Handle.CancellationToken);
         try
         {
-            await session.RunDataStreamAsync(ssl, linked.Token).ConfigureAwait(false);
+            await session.RunDataStreamAsync(ssl, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Okuma hatası = ağ koptu (gönderen yeniden bağlanabilir); geçersiz başlık = kalıcı hata.
             if (!session.Completion.IsCompleted)
-                session.Fail($"Veri akışı hatası: {ex.Message}");
+                session.Fail($"Veri akışı hatası: {ex.Message}", local: ex is not IOException);
         }
     }
 
@@ -587,6 +627,8 @@ public sealed class TransferListener : IDisposable
     {
         _cts?.Cancel();
         _listener?.Stop();
+        // Çıkarken süren alımlar kaydını tamamlasın; yoksa devamda bütün parçalar yeniden okunur.
+        Task.WhenAll(_sessions.Values.Select(s => s.Closed)).Wait(TimeSpan.FromSeconds(3));
         _cts?.Dispose();
         _connectionSlots.Dispose();
         _cts = null;

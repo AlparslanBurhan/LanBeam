@@ -28,13 +28,14 @@ public static class DataFraming
 
     public static ulong Hash(ReadOnlySpan<byte> payload) => XxHash3.HashToUInt64(payload);
 
+    /// <param name="frame">İlk <see cref="HeaderSize"/> baytı başlık için boş bırakılmış parça; başlık ve
+    /// içerik tek yazmada gider (küçük dosyada ikinci TLS kaydı ve sistem çağrısı olmaz).</param>
     public static async Task SendChunkAsync(Stream stream, int fileId, long offset,
-        ReadOnlyMemory<byte> payload, CancellationToken ct)
+        Memory<byte> frame, CancellationToken ct)
     {
-        byte[] header = new byte[HeaderSize];
-        WriteHeader(header, fileId, offset, payload.Length, Hash(payload.Span));
-        await stream.WriteAsync(header, ct).ConfigureAwait(false);
-        await stream.WriteAsync(payload, ct).ConfigureAwait(false);
+        Memory<byte> payload = frame[HeaderSize..];
+        WriteHeader(frame.Span, fileId, offset, payload.Length, Hash(payload.Span));
+        await stream.WriteAsync(frame, ct).ConfigureAwait(false);
     }
 
     public static async Task SendEndOfStreamAsync(Stream stream, CancellationToken ct)

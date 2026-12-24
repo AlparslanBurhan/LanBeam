@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Channels;
@@ -37,6 +38,13 @@ public sealed class TransferSender
     /// <summary>Alıcı 500 ms'de bir ilerleme yollar; bu kadar sessizlik uyuyan/kopan karşı taraf demektir.</summary>
     private static readonly TimeSpan PeerSilenceTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>Veri akışı koptuğunda alıcının nedeni (iptal, disk dolu, bitti) bildirmesi için beklenen süre.</summary>
+    private static readonly TimeSpan ReasonGrace = TimeSpan.FromSeconds(3);
+
+    /// <summary>Kaynak dosya okunamadı (kilitli, izin yok, disk çıkarıldı): ağ sorunu değil, yeniden bağlanmak çözmez.</summary>
+    private sealed class SourceReadException(string relativePath, Exception inner)
+        : Exception($"Dosya okunamadı ({relativePath}): {inner.Message}", inner);
+
     /// <summary>
     /// Gönderimin tüm ömrü. Alıcı kabul ettikten sonra bağlantı koparsa kendiliğinden yeniden
     /// bağlanır; alıcı tamamlanan parçaları bildirdiği için kalan kısımdan devam edilir. Duraklatma
@@ -66,7 +74,8 @@ public sealed class TransferSender
                 handle.SetState(TransferState.Cancelled, "Transfer iptal edildi.");
                 return;
             }
-            catch (Exception ex) when (attempt.IsCancellationRequested || (everAccepted && IsTransient(ex)))
+            catch (Exception ex) when (attempt.IsCancellationRequested || ex is SourceReadException ||
+                                       (everAccepted && IsTransient(ex)))
             {
                 if (handle.BytesTransferred > bytesBefore)
                     failures = 0; // ilerleme oldu: ara sıra kopan uzun transfer sınırı tüketmesin
@@ -74,7 +83,7 @@ public sealed class TransferSender
                 {
                     if (attempt.IsCancellationRequested) // Pause()
                         await handle.PauseUntilResumedAsync(null).ConfigureAwait(false);
-                    else if (++failures > MaxReconnectAttempts)
+                    else if (ex is SourceReadException || ++failures > MaxReconnectAttempts)
                         await handle.PauseUntilResumedAsync(ex.Message).ConfigureAwait(false);
                     else
                     {
@@ -104,10 +113,15 @@ public sealed class TransferSender
     {
         foreach (FileEntry f in tree.Files)
         {
-            var info = new FileInfo(tree.LocalPathsByFileId[f.Id]);
-            if (!info.Exists || info.Length != f.Size || info.LastWriteTimeUtc.Ticks != f.Modified)
-                throw new InvalidDataException($"Kaynak dosya transfer sırasında değişti; yeniden gönderin: {f.RelativePath}");
+            EnsureUnchanged(f, tree.LocalPathsByFileId[f.Id]);
         }
+    }
+
+    private static void EnsureUnchanged(FileEntry f, string localPath)
+    {
+        var info = new FileInfo(localPath);
+        if (!info.Exists || info.Length != f.Size || info.LastWriteTimeUtc.Ticks != f.Modified)
+            throw new InvalidDataException($"Kaynak dosya transfer sırasında değişti; yeniden gönderin: {f.RelativePath}");
     }
 
     private static bool IsTransient(Exception ex) =>
@@ -119,6 +133,15 @@ public sealed class TransferSender
         var dataStreams = new List<SslStream>();
         var workers = new List<Task>();
         JsonChannel? channel = null;
+        // Deneme hangi yolla biterse bitsin veri akışları da durur (aksi halde yeniden gönderim
+        // bekleyen akış sonsuza dek asılı kalır ve deneme hiç bitmez).
+        using var workCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+        async Task StopWorkersAsync()
+        {
+            workCts.Cancel();
+            try { await Task.WhenAll(workers).ConfigureAwait(false); } catch (Exception) { }
+        }
 
         try
         {
@@ -138,6 +161,10 @@ public sealed class TransferSender
             if (ack.Type != MessageTypes.HelloAck)
                 throw new InvalidDataException($"Beklenmeyen yanıt: {ack.Type}");
             HelloAckMessage ackBody = ack.As<HelloAckMessage>();
+
+            // Adres bu arada (DHCP) başka bir cihaza geçmiş olabilir; o da eşleşmişse sormadan alırdı.
+            if (ackBody.DeviceId != target.DeviceId)
+                throw new IOException($"'{target.Name}' adresinde başka bir cihaz yanıt verdi: '{ackBody.DeviceName}'.");
 
             // Sabitlenmiş kimlik kontrolü: bu cihazla daha önce eşleştiysek parmak izi değişemez.
             TrustedDevice? known = _trust.FindByDeviceId(ackBody.DeviceId);
@@ -164,6 +191,10 @@ public sealed class TransferSender
                 await channel.SendAsync(MessageTypes.PairingRequired, ct).ConfigureAwait(false);
                 await RunSenderPairingAsync(channel, peerFp, ackBody, interaction, ct).ConfigureAwait(false);
             }
+
+            // Yarım kalan çok dosyalı transferde Accept'teki devam listesi 2 MB'ı aşabilir; karşı
+            // taraf artık güvenilir.
+            channel.MaxFrameBytes = ProtocolConstants.MaxOfferFrame;
 
             // Teklif
             handle.SetState(TransferState.WaitingApproval);
@@ -201,40 +232,47 @@ public sealed class TransferSender
             var queue = new ConcurrentQueue<ChunkWork>(chunks);
             var resendChannel = Channel.CreateUnbounded<List<ChunkRef>>();
 
-            // Paralel veri akışları
-            for (int i = 0; i < streamCount; i++)
+            // Paralel veri akışları. Hepsi bağlanmadan veri yollama: küçük dosyada alıcı ilk akışla
+            // transferi bitirip oturumu siler, geride kalan bağlantılar reddedilir.
+            var firstFault = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<SslStream>[] opening = Enumerable.Range(0, streamCount)
+                .Select(_ => OpenDataStreamAsync(target, peerFp, accept, ct)).ToArray();
+            try { await Task.WhenAll(opening).ConfigureAwait(false); }
+            catch (IOException ex) { firstFault.TrySetResult(ex); }
+            finally { dataStreams.AddRange(opening.Where(t => t.IsCompletedSuccessfully).Select(t => t.Result)); }
+
+            int maxChunk = chunks.Count > 0 ? chunks.Max(c => c.Length) : 0;
+            for (int i = 0; i < streamCount && dataStreams.Count == streamCount; i++)
             {
-                (SslStream dataStream, string dataPeerFp) = await ConnectAsync(target.Address, target.Port, ct)
-                    .ConfigureAwait(false);
-                if (!string.Equals(dataPeerFp, peerFp, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("Veri bağlantısında sertifika değişti.");
-                dataStreams.Add(dataStream);
-
-                var dataChannel = new JsonChannel(dataStream);
-                await dataChannel.SendAsync(MessageTypes.Hello, new HelloMessage(
-                    ProtocolConstants.ProtocolVersion, ConnectionPurpose.Data, _deviceId, _deviceName(),
-                    accept.SessionId, accept.DataToken), ct).ConfigureAwait(false);
-                ReceivedMessage dataAck = await ReceiveOrThrowAsync(dataChannel, ct).ConfigureAwait(false);
-                if (dataAck.Type != MessageTypes.HelloAck)
-                    throw new InvalidDataException("Veri bağlantısı reddedildi.");
-
-                bool handlesResend = i == 0; // yeniden gönderim dalgalarını ilk akış üstlenir
-                workers.Add(Task.Run(() => RunDataWorkerAsync(dataStream, tree, queue,
-                    handlesResend ? resendChannel.Reader : null, ct), ct));
+                SslStream dataStream = dataStreams[i];
+                ChannelReader<List<ChunkRef>>? resends = i == 0 ? resendChannel.Reader : null; // yeniden gönderimi ilk akış üstlenir
+                workers.Add(Task.Run(async () =>
+                {
+                    try { await RunDataWorkerAsync(dataStream, tree, queue, maxChunk, resends, workCts.Token).ConfigureAwait(false); }
+                    catch (Exception ex) { firstFault.TrySetResult(ex); }
+                }));
             }
 
             // Kontrol döngüsü: ilerleme/yeniden gönderim/sonuç mesajları. Bir akış hata verirse
             // (ör. kaynak dosya değişti) alıcı onun bitiş işaretini sonsuza dek bekler; bu yüzden
             // akışlar da izlenir ve ilk hata transferi sonlandırır.
-            Task allWorkers = Task.WhenAll(workers);
             Task<ReceivedMessage?> pending = channel.ReceiveAsync(ct);
+            Task? reasonDeadline = null;
             while (true)
             {
                 Task<ReceivedMessage?> next = pending.WaitAsync(PeerSilenceTimeout, ct);
-                if (!allWorkers.IsCompleted)
-                    await Task.WhenAny(next, allWorkers).ConfigureAwait(false);
-                if (allWorkers.IsCompleted && !allWorkers.IsCompletedSuccessfully)
-                    await allWorkers.ConfigureAwait(false);
+                if (reasonDeadline is null)
+                    await Task.WhenAny(next, firstFault.Task).ConfigureAwait(false);
+                if (firstFault.Task.IsCompleted)
+                {
+                    Exception fault = await firstFault.Task.ConfigureAwait(false);
+                    // Ağ hatasında asıl neden (alıcı iptal etti, diski doldu, transfer bitti) kontrol
+                    // kanalından gelir: kopma sayıp yeniden bağlanmadan önce kısa süre onu bekle.
+                    reasonDeadline ??= Task.Delay(fault is IOException ? ReasonGrace : TimeSpan.Zero, ct);
+                    await Task.WhenAny(next, reasonDeadline).ConfigureAwait(false);
+                    if (fault is not IOException || !next.IsCompleted)
+                        ExceptionDispatchInfo.Throw(fault);
+                }
 
                 ReceivedMessage msg;
                 try
@@ -261,8 +299,8 @@ public sealed class TransferSender
                         break;
 
                     case MessageTypes.Complete:
-                        resendChannel.Writer.TryComplete();
-                        await allWorkers.ConfigureAwait(false);
+                        // Alıcıda her şey var: bitiş işaretini yollarken kopan akış artık önemsiz.
+                        await StopWorkersAsync().ConfigureAwait(false);
                         handle.SetBytes(tree.TotalBytes);
                         handle.SetState(TransferState.Completed);
                         return;
@@ -272,12 +310,17 @@ public sealed class TransferSender
                         return;
 
                     case MessageTypes.Error:
+                        string reason = msg.As<ErrorMessage>().Message;
+                        // 0.4.0 alıcı ağ kopmasını da hata diye bildirir ama önce veri akışlarını kapatır:
+                        // akış da koptuysa yeniden bağlanmayı dene.
+                        if (firstFault.Task.IsCompleted)
+                            throw new IOException(reason);
                         // Alıcının kendi hatası (ör. disk dolu): yeniden denemek çözmez.
-                        throw new InvalidOperationException(msg.As<ErrorMessage>().Message);
+                        throw new InvalidOperationException(reason);
                 }
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (Exception ex) when (ct.IsCancellationRequested || ex is SourceReadException)
         {
             if (channel is not null)
             {
@@ -293,6 +336,7 @@ public sealed class TransferSender
         }
         finally
         {
+            workCts.Cancel();
             foreach (SslStream s in dataStreams)
             {
                 try { await s.DisposeAsync().ConfigureAwait(false); } catch (Exception) { }
@@ -302,7 +346,33 @@ public sealed class TransferSender
                 try { await channel.DisposeAsync().ConfigureAwait(false); } catch (Exception) { }
             }
             // Duraklatılınca kaynak dosyalar hemen serbest kalsın (kullanıcı taşıyabilir/düzenleyebilir).
-            try { await Task.WhenAll(workers).ConfigureAwait(false); } catch (Exception) { }
+            await StopWorkersAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<SslStream> OpenDataStreamAsync(DeviceInfo target, string peerFp, AcceptMessage accept,
+        CancellationToken ct)
+    {
+        (SslStream stream, string dataPeerFp) = await ConnectAsync(target.Address, target.Port, ct).ConfigureAwait(false);
+        try
+        {
+            if (!string.Equals(dataPeerFp, peerFp, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Veri bağlantısında sertifika değişti.");
+
+            var dataChannel = new JsonChannel(stream);
+            await dataChannel.SendAsync(MessageTypes.Hello, new HelloMessage(
+                ProtocolConstants.ProtocolVersion, ConnectionPurpose.Data, _deviceId, _deviceName(),
+                accept.SessionId, accept.DataToken), ct).ConfigureAwait(false);
+            ReceivedMessage dataAck = await ReceiveOrThrowAsync(dataChannel, ct)
+                .WaitAsync(PeerSilenceTimeout, ct).ConfigureAwait(false);
+            if (dataAck.Type != MessageTypes.HelloAck)
+                throw new InvalidDataException("Veri bağlantısı reddedildi.");
+            return stream;
+        }
+        catch
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
         }
     }
 
@@ -369,8 +439,9 @@ public sealed class TransferSender
                 case MessageTypes.PairingChallenge:
                 {
                     PairingChallengeMessage challenge = msg.As<PairingChallengeMessage>();
+                    // WaitAsync: iptal, kullanıcı PIN penceresini kapatana kadar beklemesin.
                     pin = await interaction.RequestPinAsync(peer.DeviceName, challenge.AttemptsLeft, ct)
-                        .ConfigureAwait(false);
+                        .WaitAsync(ct).ConfigureAwait(false);
                     if (string.IsNullOrWhiteSpace(pin))
                         throw new OperationCanceledException("Eşleştirme kullanıcı tarafından iptal edildi.");
 
@@ -416,9 +487,9 @@ public sealed class TransferSender
     }
 
     private static async Task RunDataWorkerAsync(SslStream stream, ScannedTree tree,
-        ConcurrentQueue<ChunkWork> queue, ChannelReader<List<ChunkRef>>? resendReader, CancellationToken ct)
+        ConcurrentQueue<ChunkWork> queue, int maxChunk, ChannelReader<List<ChunkRef>>? resendReader, CancellationToken ct)
     {
-        byte[] buffer = new byte[ProtocolConstants.ChunkSize];
+        byte[] buffer = []; // ilk parçada, bu transferin en büyük parçası kadar ayrılır
         SafeFileHandle? currentHandle = null;
         int currentFileId = -1;
 
@@ -450,26 +521,63 @@ public sealed class TransferSender
 
         async Task SendOneAsync(int fileId, long offset, int length)
         {
+            if (length is <= 0 or > ProtocolConstants.ChunkSize) // yeniden gönderim isteği karşı taraftan gelir
+                throw new InvalidDataException($"Geçersiz parça isteği (fileId={fileId}, len={length}).");
+            FileEntry entry = tree.Files[fileId]; // Scan kimlikleri liste sırasıyla verir
             if (fileId != currentFileId)
             {
                 currentHandle?.Dispose();
-                currentHandle = File.OpenHandle(tree.LocalPathsByFileId[fileId], FileMode.Open,
-                    FileAccess.Read, FileShare.Read, FileOptions.SequentialScan);
+                currentHandle = await OpenSourceAsync(entry, tree.LocalPathsByFileId[fileId], ct).ConfigureAwait(false);
                 currentFileId = fileId;
+                // Onay beklerken ya da kuyrukta büyüyen dosya eski boyutuyla kesilip "tamamlandı" sayılmasın.
+                EnsureUnchanged(entry, tree.LocalPathsByFileId[fileId]);
             }
 
-            int total = 0;
-            while (total < length)
+            int frameLength = DataFraming.HeaderSize + length;
+            if (buffer.Length < frameLength)
+                buffer = new byte[Math.Max(frameLength, DataFraming.HeaderSize + maxChunk)];
+
+            int total = DataFraming.HeaderSize;
+            while (total < frameLength)
             {
-                int read = RandomAccess.Read(currentHandle!, buffer.AsSpan(total, length - total), offset + total);
+                int read;
+                try
+                {
+                    read = RandomAccess.Read(currentHandle!, buffer.AsSpan(total, frameLength - total),
+                        offset + total - DataFraming.HeaderSize);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    throw new SourceReadException(entry.RelativePath, ex);
+                }
                 if (read == 0)
                     throw new InvalidDataException($"Dosya beklenenden kısa (transfer sırasında değişmiş olabilir): " +
                         $"{tree.LocalPathsByFileId[fileId]}");
                 total += read;
             }
 
-            await DataFraming.SendChunkAsync(stream, fileId, offset, buffer.AsMemory(0, length), ct)
+            await DataFraming.SendChunkAsync(stream, fileId, offset, buffer.AsMemory(0, frameLength), ct)
                 .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Kaynağı açar. Antivirüs/yedekleme dosyayı kısa süre kilitleyebilir: vazgeçmeden önce birkaç kez dener.</summary>
+    private static async Task<SafeFileHandle> OpenSourceAsync(FileEntry entry, string path, CancellationToken ct)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.SequentialScan);
+            }
+            catch (IOException ex) when (attempt < 8 && ex is not (FileNotFoundException or DirectoryNotFoundException))
+            {
+                await Task.Delay(500, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new SourceReadException(entry.RelativePath, ex);
+            }
         }
     }
 

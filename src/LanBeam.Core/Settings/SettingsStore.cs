@@ -33,7 +33,8 @@ public sealed class SettingsStore
         {
             if (File.Exists(SettingsPath))
             {
-                var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath), JsonOptions);
+                var loaded = JsonSerializer.Deserialize<AppSettings>(
+                    ReadWithRetry(() => File.ReadAllText(SettingsPath)), JsonOptions);
                 if (loaded is not null)
                 {
                     loaded.StreamCount = Math.Clamp(loaded.StreamCount, 1, 8);
@@ -41,7 +42,7 @@ public sealed class SettingsStore
                 }
             }
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not IOException)
         {
             // Bozuk ayar dosyası: varsayılanlarla devam et, kaydetme sırasında üzerine yazılır.
         }
@@ -49,6 +50,19 @@ public sealed class SettingsStore
         var fresh = new AppSettings();
         Save(fresh);
         return fresh;
+    }
+
+    /// <summary>
+    /// Yedekleme/antivirüs açılışta dosyayı kısa süre kilitleyebilir. "Yok ya da bozuk" sayılırsa ayarlar,
+    /// cihaz kimliği ve eşleşmeler sıfırlanır; bunun yerine bekleyip yeniden dener, sonunda hatayı bildirir.
+    /// </summary>
+    internal static T ReadWithRetry<T>(Func<T> read)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try { return read(); }
+            catch (IOException) when (attempt < 15) { Thread.Sleep(200); }
+        }
     }
 
     public void Save(AppSettings? settings = null)

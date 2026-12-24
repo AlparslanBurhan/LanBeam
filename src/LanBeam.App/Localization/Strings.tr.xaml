@@ -36,6 +36,7 @@
     <s:String x:Key="Str_StateVerifying">Doğrulanıyor…</s:String>
     <s:String x:Key="Str_StateCompleted">Tamamlandı ✓</s:String>
     <s:String x:Key="Str_StateRejected">Reddedildi</s:String>
+    <s:String x:Key="Str_StateRejectedFormat">Reddedildi: {0}</s:String>
     <s:String x:Key="Str_StateCancelled">İptal edildi</s:String>
     <s:String x:Key="Str_StateFailedFormat">Hata: {0}</s:String>
     <s:String x:Key="Str_Pause">Duraklat</s:String>
@@ -119,6 +120,7 @@ Veri klasörü: {1}</s:String>
     <s:String x:Key="Str_OpenLanBeam">LanBeam'i Aç</s:String>
     <s:String x:Key="Str_Exit">Çıkış</s:String>
     <s:String x:Key="Str_UnexpectedErrorFormat">Beklenmeyen hata: {0}</s:String>
+    <s:String x:Key="Str_PortInUseFormat">LanBeam ağ portunu açamadı (TCP {0} / UDP {1}): {2} Dosya alamaz ve diğer cihazları göremez. Portu kullanan programı kapatın ya da Ayarlar'dan başka bir port seçip LanBeam'i yeniden başlatın.</s:String>
 
     <!-- Güvenlik duvarı -->
     <s:String x:Key="Str_FirewallTitle">LanBeam — Güvenlik Duvarı</s:String>

@@ -21,7 +21,12 @@ public sealed class ReceiveSession : IDisposable
         public readonly object Gate = new();
         public SafeFileHandle? Handle;
         public bool Counted;
+        /// <summary>Tutamaç kapandığı andaki damga; dosya açıkken null (yazma zamanı henüz kesin değil).</summary>
+        public FileStamp? Stamp;
     }
+
+    /// <summary>Süren alımların kök adları: henüz diske yazılmamış bir adı ikinci bir alım kapmasın.</summary>
+    private static readonly HashSet<string> ReservedRoots = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly ConcurrentDictionary<int, FileSlot> _slots = new();
     private readonly TransferOffer _offer;
@@ -31,13 +36,20 @@ public sealed class ReceiveSession : IDisposable
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenSource _abort = new();
+    /// <summary>Kayıt dosyası, sonuç ve kullanıcı sayacı birlikte değişir.</summary>
+    private readonly object _stateGate = new();
 
     private readonly Dictionary<string, string> _rootRenames;
+    private readonly List<string> _reservedRoots = [];
+    private readonly string _signature;
     private int _remainingFiles;
     private bool _autoResume = true;
     private int _sentinelsSeen;
     private int _expectedSentinels;
     private int _finalized;
+    private bool _disposed;
+    /// <summary>Oturum sahibi + çalışan veri akışları; sıfırlanınca dosyalar kapanır.</summary>
+    private int _users = 1;
 
     public string SessionId { get; } = Guid.NewGuid().ToString("N");
     public string DataToken { get; } = Guid.NewGuid().ToString("N");
@@ -52,6 +64,9 @@ public sealed class ReceiveSession : IDisposable
 
     /// <summary>null = başarı, aksi halde hata nedeni.</summary>
     public Task<string?> Completion => _outcome.Task;
+
+    /// <summary>Hata bu cihazdan kaynaklandı (disk dolu, yazma izni yok): yeniden bağlanmak çözmez.</summary>
+    public bool IsLocalFailure { get; private set; }
 
     /// <summary>Dosya tutamaçları kapandı; aynı hedefe yeni oturum açılabilir.</summary>
     public Task Closed => _closed.Task;
@@ -69,6 +84,7 @@ public sealed class ReceiveSession : IDisposable
         Handle = handle;
         PartialPath = partialPath;
         _expectedSentinels = streamCount;
+        _signature = PartialState.ComputeSignature(offer.Files);
 
         Directory.CreateDirectory(destinationRoot);
 
@@ -76,8 +92,29 @@ public sealed class ReceiveSession : IDisposable
         if (resume is not null && !IsSameResume(resume))
             resume = null;
         // Yeni transfer hedefteki aynı adlı dosya/klasörü ezmesin; devamda eski eşleme korunur.
-        _rootRenames = resume?.RootRenames ?? PickRootRenames(destinationRoot,
-            offer.Files.Select(f => f.RelativePath).Concat(offer.EmptyDirectories).Select(TopLevel).ToHashSet());
+        HashSet<string> roots = offer.Files.Select(f => f.RelativePath).Concat(offer.EmptyDirectories)
+            .Select(TopLevel).ToHashSet();
+        lock (ReservedRoots)
+        {
+            _rootRenames = resume?.RootRenames ?? PickRootRenames(destinationRoot, roots, roots);
+            if (resume is not null)
+            {
+                // Duraklamadayken aynı ada başka bir dosya konduysa (hiç parçamız yok, boyutu da
+                // bizim ön tahsisimiz değil) onu ezme; bu dosya yeni bir adla sürsün.
+                IEnumerable<string> foreign = offer.Files
+                    .Where(f => !f.RelativePath.Contains('/') && !resume.CompletedChunkHashesByPath.ContainsKey(f.RelativePath) &&
+                                new FileInfo(Path.Combine(destinationRoot, MapPath(f.RelativePath))) is { Exists: true } info &&
+                                info.Length > 0 && info.Length != f.Size)
+                    .Select(f => f.RelativePath);
+                foreach ((string name, string renamed) in PickRootRenames(destinationRoot, foreign.ToList(), roots))
+                    _rootRenames[name] = renamed;
+            }
+            foreach (string root in roots)
+            {
+                string full = Path.GetFullPath(Path.Combine(destinationRoot, MapPath(root)));
+                if (ReservedRoots.Add(full)) _reservedRoots.Add(full);
+            }
+        }
         long resumedBytes = 0;
 
         foreach (FileEntry file in offer.Files)
@@ -95,8 +132,9 @@ public sealed class ReceiveSession : IDisposable
             {
                 // Dosya kayıttan beri dokunulmadıysa parçalara güven; değiştiyse her "tamamlanmış"
                 // parçayı hash'iyle yeniden doğrula, bozuk/kurcalanmış olanı yeniden indir.
+                slot.Stamp = FileStamp.Of(slot.LocalPath);
                 bool untouched = resume.Stamps.TryGetValue(file.RelativePath, out FileStamp? stamp) &&
-                                 stamp == FileStamp.Of(slot.LocalPath);
+                                 stamp == slot.Stamp;
                 foreach ((int index, ulong expectedHash) in doneHashes)
                 {
                     if (index < 0 || index >= slot.TotalChunks) continue;
@@ -130,10 +168,10 @@ public sealed class ReceiveSession : IDisposable
     }
 
     /// <summary>Hedefte zaten olan kök öğelere Windows Gezgini gibi "ad (2).uzantı" verir.</summary>
-    private static Dictionary<string, string> PickRootRenames(string root, HashSet<string> topLevels)
+    private static Dictionary<string, string> PickRootRenames(string root, IEnumerable<string> names, HashSet<string> topLevels)
     {
         var renames = new Dictionary<string, string>();
-        foreach (string name in topLevels.Where(Taken))
+        foreach (string name in names.Where(Taken))
         {
             string stem = Path.GetFileNameWithoutExtension(name), ext = Path.GetExtension(name);
             for (int n = 2; ; n++)
@@ -148,12 +186,16 @@ public sealed class ReceiveSession : IDisposable
         }
         return renames;
 
-        bool Taken(string n) => File.Exists(Path.Combine(root, n)) || Directory.Exists(Path.Combine(root, n));
+        bool Taken(string n)
+        {
+            string full = Path.GetFullPath(Path.Combine(root, n));
+            return ReservedRoots.Contains(full) || File.Exists(full) || Directory.Exists(full);
+        }
     }
 
     /// <summary>Kayıt bu içeriğe, bu gönderene ve bu hedef klasöre mi ait?</summary>
     private bool IsSameResume(PartialState s) =>
-        s.Signature == PartialState.ComputeSignature(_offer.Files) &&
+        s.Signature == _signature &&
         string.Equals(s.SenderFingerprint, SenderFingerprint, StringComparison.OrdinalIgnoreCase) &&
         string.Equals(Path.GetFullPath(s.DestinationRoot), Path.GetFullPath(DestinationRoot),
             StringComparison.OrdinalIgnoreCase);
@@ -198,31 +240,56 @@ public sealed class ReceiveSession : IDisposable
         }
     }
 
-    /// <summary>Accept mesajına konacak resume bilgisi: fileId → tamamlanmış chunk indeksleri.</summary>
-    public Dictionary<int, int[]> GetResumeCompletedChunks()
+    /// <summary>
+    /// Accept mesajına konacak resume bilgisi: fileId → tamamlanmış chunk indeksleri. 0.4.0 gönderen
+    /// 2 MB'tan büyük Accept'i reddedip her denemede düştüğü için liste o sınırda kesilir (en çok bayt
+    /// kazandıran dosyalar önce); listeye sığmayan parçalar yeniden gelir ve yazılmadan atlanır.
+    /// </summary>
+    public Dictionary<int, int[]> GetResumeCompletedChunks(int maxJsonBytes = ProtocolConstants.MaxControlFrame - 4096)
     {
         var result = new Dictionary<int, int[]>();
-        foreach ((int id, FileSlot slot) in _slots)
+        foreach ((int id, FileSlot slot) in _slots.OrderByDescending(s => s.Value.Done.Count).ThenByDescending(s => s.Value.Entry.Size))
         {
-            lock (slot.Gate)
-            {
-                if (slot.Done.Count > 0)
-                    result[id] = slot.Done.Keys.ToArray();
-            }
+            int[] done;
+            lock (slot.Gate) done = slot.Done.Keys.ToArray();
+            if (done.Length == 0) break;
+
+            maxJsonBytes -= Digits(id) + 6 + done.Sum(i => Digits(i) + 1); // "id":[i,i],
+            if (maxJsonBytes < 0) break;
+            result[id] = done;
         }
         return result;
+
+        static int Digits(int n) => n < 10 ? 1 : 1 + Digits(n / 10);
     }
 
     /// <summary>Bir veri bağlantısını sonuna kadar tüketir. Her akış için ayrı çağrılır.</summary>
     public async Task RunDataStreamAsync(Stream stream, CancellationToken cancellation)
+    {
+        lock (_stateGate)
+        {
+            if (_disposed) return;
+            _users++;
+        }
+        try { await ReadDataStreamAsync(stream, cancellation).ConfigureAwait(false); }
+        finally { Release(); }
+    }
+
+    private async Task ReadDataStreamAsync(Stream stream, CancellationToken cancellation)
     {
         // Oturum bitince (ör. yerini yeni bağlantıya bıraktıysa) ölü soketteki okuma da bırakılsın.
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, _abort.Token);
         CancellationToken ct = linked.Token;
         byte[] header = new byte[DataFraming.HeaderSize];
 
-        while (!ct.IsCancellationRequested && !_outcome.Task.IsCompleted)
+        while (true)
         {
+            // Başarısız oturumda soketi hemen kapatma: gönderen, veri akışının kopmasını kontrol
+            // kanalındaki iptal/hata mesajından önce görürse nedeni bilmeden yeniden bağlanır.
+            // Başarıda ise okumaya devam: bitiş işaretini henüz yollamamış akışlar hataya düşmesin.
+            if (_outcome.Task is { IsCompleted: true, Result: not null })
+                await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
+
             try
             {
                 await stream.ReadExactlyAsync(header, ct).ConfigureAwait(false);
@@ -261,7 +328,8 @@ public sealed class ReceiveSession : IDisposable
                     continue;
                 }
 
-                WriteChunk(slot, offset, buffer.AsSpan(0, length), hash);
+                try { WriteChunk(slot, offset, buffer.AsSpan(0, length), hash); }
+                catch (Exception ex) { Fail($"Dosya yazılamadı ({slot.Entry.RelativePath}): {ex.Message}", local: true); }
             }
             finally
             {
@@ -273,6 +341,11 @@ public sealed class ReceiveSession : IDisposable
     private void WriteChunk(FileSlot slot, long offset, ReadOnlySpan<byte> payload, ulong hash)
     {
         int chunkIndex = (int)(offset / ProtocolConstants.ChunkSize);
+
+        lock (slot.Gate)
+        {
+            if (slot.Done.ContainsKey(chunkIndex)) return; // elimizdeki parça yeniden geldi
+        }
 
         SafeFileHandle handle = EnsureHandle(slot);
         RandomAccess.Write(handle, payload, offset);
@@ -305,14 +378,21 @@ public sealed class ReceiveSession : IDisposable
         lock (slot.Gate)
         {
             if (slot.Handle is { } h) return h;
-            // Kapanmış oturum dosyayı yeniden açıp (FileShare.None) yerine geçen oturumu kilitlemesin.
-            if (_closed.Task.IsCompleted) throw new OperationCanceledException();
             Directory.CreateDirectory(Path.GetDirectoryName(slot.LocalPath)!);
             // OpenOrCreate: resume'da mevcut kısmî dosya korunur. Ön tahsis parçalanmayı azaltır.
             SafeFileHandle handle = File.OpenHandle(slot.LocalPath, FileMode.OpenOrCreate,
                 FileAccess.ReadWrite, FileShare.None, FileOptions.None);
-            if (RandomAccess.GetLength(handle) != slot.Entry.Size)
-                RandomAccess.SetLength(handle, slot.Entry.Size);
+            try
+            {
+                if (RandomAccess.GetLength(handle) != slot.Entry.Size)
+                    RandomAccess.SetLength(handle, slot.Entry.Size);
+            }
+            catch
+            {
+                handle.Dispose(); // disk dolu: dosya kilitli kalıp sonraki denemeyi engellemesin
+                throw;
+            }
+            slot.Stamp = null;
             slot.Handle = handle;
             return handle;
         }
@@ -322,7 +402,10 @@ public sealed class ReceiveSession : IDisposable
     {
         lock (slot.Gate)
         {
-            slot.Handle?.Dispose();
+            if (slot.Handle is null) return;
+            try { slot.Stamp = new FileStamp(slot.Entry.Size, File.GetLastWriteTimeUtc(slot.Handle).Ticks); }
+            catch (Exception) { } // damgasız kalan dosya devamda hash'iyle doğrulanır
+            slot.Handle.Dispose();
             slot.Handle = null;
         }
     }
@@ -401,37 +484,55 @@ public sealed class ReceiveSession : IDisposable
                     File.WriteAllBytes(slot.LocalPath, []);
             }
 
-            PartialState.Delete(PartialPath);
-            _outcome.TrySetResult(null);
+            lock (_stateGate)
+            {
+                if (_outcome.Task.IsCompleted) return; // son anda iptal edildi: kayıt kalsın
+                PartialState.Delete(PartialPath);
+                _outcome.TrySetResult(null);
+            }
         }
         catch (Exception ex)
         {
-            _outcome.TrySetResult($"Tamamlama hatası: {ex.Message}");
+            Fail($"Tamamlama hatası: {ex.Message}", local: true);
         }
     }
 
     /// <param name="autoResume">false: kullanıcı iptal etti, bir sonraki gönderimde yeniden sorulsun.</param>
-    public void Fail(string reason, bool autoResume = true)
+    /// <param name="local">true: hata bu cihazda, gönderen yeniden denemesin.</param>
+    public void Fail(string reason, bool autoResume = true, bool local = false)
     {
-        SavePartial(autoResume);
-        _outcome.TrySetResult(reason);
-        _abort.Cancel();
+        lock (_stateGate)
+        {
+            if (!_outcome.Task.IsCompleted) IsLocalFailure = local;
+            SavePartial(autoResume);
+            _outcome.TrySetResult(reason);
+        }
     }
 
-    /// <summary>Resume için mevcut durumu diske yazar (periyodik ve iptal/hata anında).</summary>
+    /// <summary>
+    /// Resume için mevcut durumu diske yazar (periyodik ve iptal/hata anında). Kilit: eşzamanlı iki
+    /// kayıt aynı geçici dosyada çakışıp iptal kararını yutmasın, biten transferin kaydı geri gelmesin.
+    /// </summary>
     public void SavePartial(bool autoResume = true)
     {
-        // İptal kararı kalıcı: sonraki periyodik kayıt onu "sormadan devam"a çevirmesin.
-        _autoResume &= autoResume;
-        // Başarıyla biten oturum partial dosyayı silmiştir; yarış sonucu yeniden yazma.
-        if (_outcome.Task is { IsCompleted: true, Result: null })
-            return;
+        lock (_stateGate)
+        {
+            // İptal kararı kalıcı: sonraki periyodik kayıt onu "sormadan devam"a çevirmesin.
+            _autoResume &= autoResume;
+            // Başarıyla biten oturum partial dosyayı silmiştir; yarış sonucu yeniden yazma.
+            if (_outcome.Task is { IsCompleted: true, Result: null })
+                return;
+            WritePartial();
+        }
+    }
 
+    private void WritePartial()
+    {
         try
         {
             var state = new PartialState
             {
-                Signature = PartialState.ComputeSignature(_offer.Files),
+                Signature = _signature,
                 SenderFingerprint = SenderFingerprint,
                 DestinationRoot = DestinationRoot,
                 AutoResume = _autoResume,
@@ -443,7 +544,7 @@ public sealed class ReceiveSession : IDisposable
                 {
                     if (slot.Done.Count == 0) continue;
                     state.CompletedChunkHashesByPath[slot.Entry.RelativePath] = new Dictionary<int, ulong>(slot.Done);
-                    if (FileStamp.Of(slot.LocalPath) is { } stamp)
+                    if (slot.Stamp is { } stamp)
                         state.Stamps[slot.Entry.RelativePath] = stamp;
                 }
             }
@@ -454,9 +555,32 @@ public sealed class ReceiveSession : IDisposable
 
     public void Dispose()
     {
+        lock (_stateGate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+        }
         _abort.Cancel();
+        Release();
+    }
+
+    /// <summary>
+    /// Son kullanıcı çıkınca dosyaları kapatır. Yazması süren bir akış varken "kapandı" denirse aynı
+    /// hedefe devam eden yeni oturum dosyayı kilitli bulur.
+    /// </summary>
+    private void Release()
+    {
+        lock (_stateGate)
+        {
+            if (--_users > 0) return;
+        }
         foreach (FileSlot slot in _slots.Values)
             CloseSlotHandle(slot);
+        // Damga dosya kapanırken alınır: açık olan dosyanın parçaları ancak bu son kayıtla, devamda
+        // baştan okunmadan sürer.
+        if (_outcome.Task.IsCompleted)
+            SavePartial();
+        lock (ReservedRoots) ReservedRoots.ExceptWith(_reservedRoots);
         _closed.TrySetResult();
     }
 }

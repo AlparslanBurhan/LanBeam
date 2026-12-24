@@ -55,7 +55,6 @@ public sealed class DiscoveryService : IDisposable
     public void Start()
     {
         if (_cts is not null) return;
-        _cts = new CancellationTokenSource();
 
         var listener = new UdpClient(AddressFamily.InterNetwork);
         listener.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
@@ -63,6 +62,7 @@ public sealed class DiscoveryService : IDisposable
         JoinMulticastOnAllInterfaces(listener);
         listener.EnableBroadcast = true;
         _listener = listener;
+        _cts = new CancellationTokenSource();
 
         _loops.Add(Task.Run(() => ReceiveLoopAsync(_cts.Token)));
         _loops.Add(Task.Run(() => AnnounceLoopAsync(_cts.Token)));
@@ -111,7 +111,13 @@ public sealed class DiscoveryService : IDisposable
     {
         while (!ct.IsCancellationRequested)
         {
-            try { await SendPacketAsync(isReply: false, isBye: false, target: null).ConfigureAwait(false); }
+            try
+            {
+                // Wi-Fi sonradan bağlanınca, uykudan uyanınca ya da IP değişince o arayüzde üyelik
+                // yoktur; her turda yenilenir (zaten üyeyse çağrı yalnızca hata döndürür).
+                if (_listener is { } listener) JoinMulticastOnAllInterfaces(listener);
+                await SendPacketAsync(isReply: false, isBye: false, target: null).ConfigureAwait(false);
+            }
             catch (Exception) { }
 
             try { await Task.Delay(AnnounceInterval, ct).ConfigureAwait(false); }

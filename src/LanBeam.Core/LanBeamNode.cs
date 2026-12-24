@@ -119,8 +119,7 @@ public sealed class LanBeamNode : IDisposable
         var handle = new TransferHandle
         {
             Direction = TransferDirection.Send,
-            DisplayName = Path.GetFileName(Path.TrimEndingDirectorySeparator(paths[0]))
-                          + (paths.Count > 1 ? $" (+{paths.Count - 1})" : ""),
+            DisplayName = FileTreeScanner.DisplayName(paths),
             PeerName = target.Name,
         };
         lock (_sends) _sends.Add((handle, target.DeviceId, paths.ToArray()));

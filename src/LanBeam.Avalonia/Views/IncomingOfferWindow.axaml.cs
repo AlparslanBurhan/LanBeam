@@ -54,7 +54,11 @@ public partial class IncomingOfferWindow : Window
         else destination = s.DownloadFolder;
 
         try { Directory.CreateDirectory(destination); }
-        catch (System.Exception) { return; }
+        catch (System.Exception ex)
+        {
+            DestinationText.Text = Loc.Format("Str_FolderCreateFailedFormat", ex.Message);
+            return;
+        }
 
         _decided = true;
         _offer.Accept(destination);

@@ -24,9 +24,10 @@ public sealed class TrustedDeviceStore
         try
         {
             if (File.Exists(_path))
-                return JsonSerializer.Deserialize<List<TrustedDevice>>(File.ReadAllText(_path)) ?? [];
+                return JsonSerializer.Deserialize<List<TrustedDevice>>(
+                    Settings.SettingsStore.ReadWithRetry(() => File.ReadAllText(_path))) ?? [];
         }
-        catch (Exception) { }
+        catch (Exception ex) when (ex is not IOException) { }
         return [];
     }
 

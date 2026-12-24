@@ -61,7 +61,7 @@ public partial class IncomingOfferWindow
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Klasör oluşturulamadı: {ex.Message}", "LanBeam");
+            MessageBox.Show(Loc.Format("Str_FolderCreateFailedFormat", ex.Message), "LanBeam");
             return;
         }
 

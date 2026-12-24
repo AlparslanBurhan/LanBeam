@@ -28,6 +28,13 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        // Cmd+Q ya da oturum kapatma: iptal edilirse uygulama kapanmaz ve macOS yeniden başlatmayı durdurur.
+        if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+        {
+            base.OnClosing(e);
+            return;
+        }
+
         // Pencere kapatılınca (ayarlıysa) menü çubuğunda çalışmaya devam et.
         if (App.Node.Settings.Current.MinimizeToTray)
         {

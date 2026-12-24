@@ -1,3 +1,4 @@
+using System;
 using LanBeam.Ui.Localization;
 
 namespace LanBeam.Ui.Services;
@@ -19,9 +20,9 @@ public static class Format
     {
         if (bytesPerSecond < 1) return "—";
         string sec = Loc.Get("Str_Sec"), min = Loc.Get("Str_Min"), hour = Loc.Get("Str_Hour");
-        double seconds = remainingBytes / bytesPerSecond;
-        if (seconds < 60) return $"{seconds:0} {sec}";
-        if (seconds < 3600) return $"{seconds / 60:0} {min} {seconds % 60:0} {sec}";
-        return $"{seconds / 3600:0} {hour} {(seconds % 3600) / 60:0} {min}";
+        long seconds = (long)Math.Round(remainingBytes / bytesPerSecond); // tam sayı bölme: 90 sn "2 dk 30 sn" olmasın
+        if (seconds < 60) return $"{seconds} {sec}";
+        if (seconds < 3600) return $"{seconds / 60} {min} {seconds % 60} {sec}";
+        return $"{seconds / 3600} {hour} {seconds % 3600 / 60} {min}";
     }
 }

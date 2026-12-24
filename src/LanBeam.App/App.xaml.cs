@@ -48,7 +48,16 @@ public partial class App : Application
             args.Handled = true;
         };
 
-        _node = new LanBeamNode(dataDir);
+        try { _node = new LanBeamNode(dataDir); }
+        catch (Exception ex)
+        {
+            // Ayar/kimlik dosyası okunamıyor: penceresiz ve simgesiz, yeniden açılamayan bir süreç kalmasın.
+            Loc.Apply(Loc.Resolve(null));
+            MessageBox.Show(Loc.Format("Str_UnexpectedErrorFormat", ex.Message), "LanBeam",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown();
+            return;
+        }
         Avatars = new AvatarCacheService(_node);
         MainVm = new MainViewModel(_node, Avatars);
 
@@ -69,16 +78,22 @@ public partial class App : Application
         });
         _instance.StartServer();
 
-        _node.Start();
+        string? portError = null;
+        try { _node.Start(); }
+        catch (System.Net.Sockets.SocketException ex) { portError = ex.Message; }
 
         // Sağ tık "gönder" ile ya da --tray (otomatik başlatma) ile açıldıysa ana pencereyi
-        // hiç gösterme; tray'de başla.
-        bool openHidden = startInTray || sendPaths.Length > 0;
+        // hiç gösterme; tray'de başla. Port açılamadıysa göster: port Ayarlar'dan değiştirilebilsin.
+        bool openHidden = portError is null && (startInTray || sendPaths.Length > 0);
 
         CreateTrayIcon();
         _mainWindow = new MainWindow();
         if (!openHidden)
             _mainWindow.Show();
+        if (portError is not null)
+            MessageBox.Show(Loc.Format("Str_PortInUseFormat", _node.Settings.Current.TcpPort,
+                    _node.Settings.Current.UdpPort, portError), "LanBeam",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
 
         // Sağ tık menüsü kayıtlıysa ve exe taşınmışsa kaydı mevcut konuma göre onar.
         HealContextMenuIfMoved();

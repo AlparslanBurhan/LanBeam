@@ -78,6 +78,9 @@ public class AvatarCache<TImage> where TImage : class
             catch (Exception) { }
             finally
             {
+                // Karşı cihaz bizi tanımıyorsa boş yanıt verir; her duyuruda (5 sn) yeniden TLS bağlantısı açma.
+                if (!_memory.ContainsKey(tag!))
+                    await Task.Delay(TimeSpan.FromMinutes(1)).ConfigureAwait(false);
                 _fetching.TryRemove(tag!, out _);
             }
         });

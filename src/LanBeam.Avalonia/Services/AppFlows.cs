@@ -21,6 +21,9 @@ public sealed class UiSendInteraction : ISendInteraction
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             var window = new PinEntryWindow(peerDeviceName, attemptsLeft);
+            // Transfer satırından iptal edilirse kod penceresi açık kalmasın.
+            CancellationTokenRegistration onCancel = ct.Register(() => Dispatcher.UIThread.Post(window.Close));
+            window.Closed += (_, _) => onCancel.Dispose();
             window.Show();
             return window.PinResult;
         });

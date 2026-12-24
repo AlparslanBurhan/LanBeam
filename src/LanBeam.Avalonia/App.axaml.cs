@@ -50,7 +50,9 @@ public partial class App : Application
         _node.Listener.OfferReceived += offer => Dispatcher.UIThread.Post(() =>
             new IncomingOfferWindow(offer).Show());
 
-        _node.Start();
+        string? portError = null;
+        try { _node.Start(); }
+        catch (System.Net.Sockets.SocketException ex) { portError = ex.Message; }
 
         // Pencere kapatılınca uygulama kapanmasın; menü çubuğunda (tray) dinlemeye devam.
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -58,6 +60,18 @@ public partial class App : Application
         CreateTray();
         _mainWindow = new MainWindow();
         _mainWindow.Show();
+        if (portError is not null)
+            new Window
+            {
+                Title = "LanBeam", Icon = LoadIcon(), Width = 440, SizeToContent = SizeToContent.Height, CanResize = false,
+                Topmost = true, WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                Content = new TextBlock
+                {
+                    Text = Loc.Format("Str_PortInUseFormat", _node.Settings.Current.TcpPort,
+                        _node.Settings.Current.UdpPort, portError),
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(24),
+                },
+            }.Show();
 
         desktop.Exit += (_, _) => _node?.Dispose();
         base.OnFrameworkInitializationCompleted();

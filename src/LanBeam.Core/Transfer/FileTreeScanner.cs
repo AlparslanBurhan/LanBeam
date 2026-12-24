@@ -26,6 +26,8 @@ public static class FileTreeScanner
         var files = new List<FileEntry>();
         var emptyDirs = new List<string>();
         var localPaths = new Dictionary<int, string>();
+        // Farklı klasörlerden seçilen aynı adlı öğeler alıcıda tek dosyaya düşüp birbirini ezmesin.
+        var rootNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int nextId = 0;
 
         foreach (string raw in paths)
@@ -34,15 +36,14 @@ public static class FileTreeScanner
 
             if (File.Exists(path))
             {
-                var info = new FileInfo(path);
-                files.Add(new FileEntry(nextId, info.Name, info.Length, info.LastWriteTimeUtc.Ticks));
-                localPaths[nextId] = path;
-                nextId++;
+                AddFile(path, UniqueName(Path.GetFileName(path), rootNames), files, localPaths, ref nextId);
             }
             else if (Directory.Exists(path))
             {
-                string rootName = new DirectoryInfo(path).Name;
-                ScanDirectory(path, rootName, files, emptyDirs, localPaths, ref nextId);
+                var root = new DirectoryInfo(path);
+                string real = IsLink(root) ? root.ResolveLinkTarget(returnFinalTarget: true)!.FullName : path;
+                ScanDirectory(path, UniqueName(RootName(path), rootNames), [Path.TrimEndingDirectorySeparator(real)],
+                    files, emptyDirs, localPaths, ref nextId);
             }
             else
             {
@@ -50,38 +51,90 @@ public static class FileTreeScanner
             }
         }
 
-        string displayName = Path.GetFileName(Path.TrimEndingDirectorySeparator(paths[0]));
-        if (paths.Count > 1)
-            displayName += $" (+{paths.Count - 1})";
-
         return new ScannedTree
         {
-            DisplayName = displayName,
+            DisplayName = DisplayName(paths),
             Files = files,
             EmptyDirectories = emptyDirs,
             LocalPathsByFileId = localPaths,
         };
     }
 
-    private static void ScanDirectory(string dir, string relativePrefix, List<FileEntry> files,
+    public static string DisplayName(IReadOnlyList<string> paths) =>
+        RootName(Path.GetFullPath(paths[0])) + (paths.Count > 1 ? $" (+{paths.Count - 1})" : "");
+
+    /// <summary>Sürücü kökünün ("E:\") adı yoktur; alıcı ':' içeren yolu reddettiği için harfi kullanılır.</summary>
+    private static string RootName(string path)
+    {
+        string name = string.Concat(new DirectoryInfo(path).Name.Split(Path.GetInvalidFileNameChars()));
+        return name.Length > 0 ? name : "Disk";
+    }
+
+    private static string UniqueName(string name, HashSet<string> used)
+    {
+        string candidate = name;
+        for (int n = 2; !used.Add(candidate); n++)
+            candidate = $"{Path.GetFileNameWithoutExtension(name)} ({n}){Path.GetExtension(name)}";
+        return candidate;
+    }
+
+    private static bool IsLink(FileSystemInfo info) =>
+        (info.Attributes & FileAttributes.ReparsePoint) != 0 && info.LinkTarget is not null;
+
+    private static bool AddFile(string path, string relativePath, List<FileEntry> files,
+        Dictionary<int, string> localPaths, ref int nextId)
+    {
+        var info = new FileInfo(path);
+        // Sembolik bağın kendi boyutu içeriğinki değildir (Windows'ta 0): hedefini gönder, kopuk bağı atla.
+        if (IsLink(info))
+        {
+            if (info.ResolveLinkTarget(returnFinalTarget: true) is not FileInfo { Exists: true } target) return false;
+            info = target;
+        }
+        files.Add(new FileEntry(nextId, relativePath, info.Length, info.LastWriteTimeUtc.Ticks));
+        localPaths[nextId] = info.FullName;
+        nextId++;
+        return true;
+    }
+
+    /// <summary>Sürücü kökünde işletim sisteminin kendi klasörleri: okunamaz ve kullanıcı verisi değildir.</summary>
+    private static readonly HashSet<string> VolumeSystemFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "System Volume Information", "$RECYCLE.BIN", ".Trashes", ".Spotlight-V100", ".fseventsd",
+    };
+
+    /// <param name="ancestors">Kökten buraya kadarki klasörlerin gerçek yolları (son öğe bu klasör).</param>
+    private static void ScanDirectory(string dir, string relativePrefix, List<string> ancestors, List<FileEntry> files,
         List<string> emptyDirs, Dictionary<int, string> localPaths, ref int nextId)
     {
         bool any = false;
 
         foreach (string file in Directory.EnumerateFiles(dir))
         {
-            any = true;
-            var info = new FileInfo(file);
-            files.Add(new FileEntry(nextId, $"{relativePrefix}/{info.Name}", info.Length, info.LastWriteTimeUtc.Ticks));
-            localPaths[nextId] = file;
-            nextId++;
+            any |= AddFile(file, $"{relativePrefix}/{Path.GetFileName(file)}", files, localPaths, ref nextId);
         }
 
-        foreach (string sub in Directory.EnumerateDirectories(dir))
+        foreach (string path in Directory.EnumerateDirectories(dir))
         {
+            var sub = new DirectoryInfo(path);
+            if (ancestors.Count == 1 && VolumeSystemFolders.Contains(sub.Name)) continue;
+
+            string real = Path.Combine(ancestors[^1], sub.Name);
+            if (IsLink(sub))
+            {
+                // Windows'un gizli uyumluluk kavşakları ("Belgeler\My Music") listelenemez, içerik de değildir.
+                const FileAttributes legacy = FileAttributes.Hidden | FileAttributes.System;
+                if ((sub.Attributes & legacy) == legacy ||
+                    sub.ResolveLinkTarget(returnFinalTarget: true) is not { Exists: true } target) continue;
+                real = Path.TrimEndingDirectorySeparator(target.FullName);
+                // Kendi üst klasörüne dönen bağlantı: içeriği zaten gidiyor, izlenirse tarama bitmez.
+                if (ancestors.Contains(real, StringComparer.OrdinalIgnoreCase)) continue;
+            }
+
             any = true;
-            ScanDirectory(sub, $"{relativePrefix}/{new DirectoryInfo(sub).Name}", files, emptyDirs,
-                localPaths, ref nextId);
+            ancestors.Add(real);
+            ScanDirectory(path, $"{relativePrefix}/{sub.Name}", ancestors, files, emptyDirs, localPaths, ref nextId);
+            ancestors.RemoveAt(ancestors.Count - 1);
         }
 
         if (!any)

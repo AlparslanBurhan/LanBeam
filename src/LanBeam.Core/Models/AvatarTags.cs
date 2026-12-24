@@ -24,7 +24,15 @@ public static class AvatarTags
         return true;
     }
 
-    public static bool IsImage(string? tag) => tag?.StartsWith("img:", StringComparison.Ordinal) == true;
+    /// <summary>
+    /// Etiket eşleşmemiş cihazların keşif paketinden de gelir ve önbellekte dosya adına dönüşür:
+    /// yalnızca "img:" + 8 hex kabul edilir ("img:..\x", "img:\\sunucu\x" dosya sistemine ulaşmasın).
+    /// </summary>
+    public static bool IsImage(string? tag) =>
+        tag is { Length: 12 } && tag.StartsWith("img:", StringComparison.Ordinal) && tag.AsSpan(4).IndexOfAnyExcept(HexDigits) < 0;
+
+    private static readonly System.Buffers.SearchValues<char> HexDigits =
+        System.Buffers.SearchValues.Create("0123456789ABCDEFabcdef");
 
     public static string ForImageBytes(byte[] png) =>
         "img:" + Convert.ToHexString(SHA256.HashData(png))[..8];

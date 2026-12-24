@@ -10,6 +10,7 @@ public sealed class TransferItemViewModel : ObservableObject
     private long _lastBytes;
     private DateTimeOffset _lastTick = DateTimeOffset.Now;
     private double _speedBytesPerSec;
+    private bool _measuring;
 
     public TransferHandle Handle { get; }
 
@@ -61,7 +62,8 @@ public sealed class TransferItemViewModel : ObservableObject
         TransferState.Paused => Handle.FailureReason is { } reason
             ? Loc.Format("Str_StatePausedFormat", reason) : Loc.Get("Str_StatePaused"),
         TransferState.Completed => Loc.Get("Str_StateCompleted"),
-        TransferState.Rejected => Loc.Get("Str_StateRejected"),
+        TransferState.Rejected => Handle.FailureReason is { } reason
+            ? Loc.Format("Str_StateRejectedFormat", reason) : Loc.Get("Str_StateRejected"),
         TransferState.Cancelled => Loc.Get("Str_StateCancelled"),
         TransferState.Failed => Loc.Format("Str_StateFailedFormat", Handle.FailureReason ?? Loc.Get("Str_Unknown")),
         _ => Handle.State.ToString(),
@@ -72,7 +74,16 @@ public sealed class TransferItemViewModel : ObservableObject
         DateTimeOffset now = DateTimeOffset.Now;
         long bytes = Handle.BytesTransferred;
         double dt = (now - _lastTick).TotalSeconds;
-        if (dt > 0.2)
+        bool transferring = Handle.State == TransferState.Transferring;
+        if (!transferring || !_measuring)
+        {
+            // Devamda atlanan parçalar sayaca bir anda eklenir: hız sayılmasın, ölçüm buradan başlasın.
+            _measuring = transferring;
+            _speedBytesPerSec = 0;
+            _lastBytes = bytes;
+            _lastTick = now;
+        }
+        else if (dt > 0.2)
         {
             double instant = (bytes - _lastBytes) / dt;
             _speedBytesPerSec = _speedBytesPerSec <= 0 ? instant : _speedBytesPerSec * 0.6 + instant * 0.4;
