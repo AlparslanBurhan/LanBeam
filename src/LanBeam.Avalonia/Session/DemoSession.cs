@@ -257,6 +257,7 @@ public sealed class DemoSession : ILanSession
         new(DiagnosticCodes.FirewallMissing, DiagnosticSeverity.Problem, [], DiagnosticFix.AddFirewallRule),
         new(DiagnosticCodes.NetworkPublic, DiagnosticSeverity.Problem, [Lan.Name], DiagnosticFix.SetNetworkPrivate, Lan.InterfaceId),
         new(DiagnosticCodes.Usb4Unauthorized, DiagnosticSeverity.Problem, [], DiagnosticFix.OpenPrivacySettings),
+        new(DiagnosticCodes.Usb4Blocked, DiagnosticSeverity.Problem, [Usb4.Name], DiagnosticFix.AddFirewallRule, Usb4.InterfaceId),
         new(DiagnosticCodes.Usb4LinkNoDevice, DiagnosticSeverity.Warning, [Usb4.Name]),
         new(DiagnosticCodes.Usb4NoPeer, DiagnosticSeverity.Warning, []),
         new(DiagnosticCodes.NoDevices, DiagnosticSeverity.Warning, []),

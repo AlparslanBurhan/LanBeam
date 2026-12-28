@@ -29,7 +29,7 @@ After that, each device accepts the other only with the same certificate. If a k
 - Before pairing, message size, connection count and handshake time are limited.
 - Incoming names are checked so files cannot leave the chosen folder.
 - Custom avatars are served to paired devices only.
-- The Windows firewall rule covers Private and Domain networks, not Public ones.
+- The Windows firewall rule covers Private and Domain networks. On Public ones it allows only the address range of a direct cable (169.254.0.0/16), because Windows treats a USB4 cable as a Public network.
 
 ## Reporting a problem
 

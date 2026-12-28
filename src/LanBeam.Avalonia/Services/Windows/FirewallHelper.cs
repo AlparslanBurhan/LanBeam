@@ -25,12 +25,16 @@ public static class FirewallHelper
 
         // Yükseltilen programlar tam yoluyla çağrılır: çalışma klasöründeki aynı adlı bir dosya çalışmasın.
         string netsh = $"\"{Path.Combine(Environment.SystemDirectory, "netsh.exe")}\" advfirewall firewall";
+        string add = $"{netsh} add rule name=\"{RuleName}\" dir=in action=allow program=\"{exePath}\"";
+        // Windows, USB4 kablosunu her takılışta "Genel" ağ sayar. Orada yalnız doğrudan kablonun adres
+        // aralığına izin verilir; modemli "Genel" ağlar (kafe, otel) kapalı kalır.
+        const string cable = "profile=public remoteip=169.254.0.0/16";
         string script =
             $"{netsh} delete rule name=\"{RuleName}\" >nul & " +
-            $"{netsh} add rule name=\"{RuleName}\" dir=in action=allow " +
-            $"program=\"{exePath}\" protocol=TCP profile=private,domain >nul && " +
-            $"{netsh} add rule name=\"{RuleName}\" dir=in action=allow " +
-            $"program=\"{exePath}\" protocol=UDP profile=private,domain >nul";
+            $"{add} protocol=TCP profile=private,domain >nul && " +
+            $"{add} protocol=UDP profile=private,domain >nul && " +
+            $"{add} protocol=TCP {cable} >nul && " +
+            $"{add} protocol=UDP {cable} >nul";
 
         try
         {

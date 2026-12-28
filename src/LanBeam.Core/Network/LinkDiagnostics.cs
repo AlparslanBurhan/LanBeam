@@ -25,6 +25,8 @@ public static class DiagnosticCodes
     public const string Usb4Unauthorized = "Usb4Unauthorized";
     /// <summary>USB4 arayüzü açık ama LanBeam karşı cihazı bu yolda görmüyor. {0} arayüz.</summary>
     public const string Usb4LinkNoDevice = "Usb4LinkNoDevice";
+    /// <summary>Windows Güvenlik Duvarı USB4 kablosundan gelen bağlantıyı engelliyor. {0} arayüz.</summary>
+    public const string Usb4Blocked = "Usb4Blocked";
     /// <summary>Bu bilgisayarda USB4/Thunderbolt denetleyicisi bulunamadı; düz USB 3 kablosu iki bilgisayarı bağlamaz.</summary>
     public const string Usb4NotSupported = "Usb4NotSupported";
     /// <summary>USB4 beklenenden düşük hızda anlaştı (ör. 20 Gb/s kablo). {0} arayüz, {1} hız.</summary>

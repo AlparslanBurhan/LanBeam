@@ -29,7 +29,7 @@ Sonrasında her cihaz diğerini yalnız aynı sertifikayla kabul eder. Tanıdık
 - Eşleşmeden önce ileti boyutu, bağlantı sayısı ve el sıkışma süresi sınırlıdır.
 - Gelen adlar denetlenir; dosyalar seçilen klasörün dışına çıkamaz.
 - Özel avatarlar yalnız eşleşmiş cihazlara verilir.
-- Windows güvenlik duvarı kuralı «Özel» ve «Etki alanı» ağlarını kapsar, «Genel» ağları kapsamaz.
+- Windows güvenlik duvarı kuralı «Özel» ve «Etki alanı» ağlarını kapsar. «Genel» ağlarda yalnız doğrudan kablonun adres aralığına (169.254.0.0/16) izin verir, çünkü Windows USB4 kablosunu «Genel» ağ sayar.
 
 ## Sorun bildirme
 

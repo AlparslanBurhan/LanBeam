@@ -16,6 +16,8 @@ internal sealed record SystemFacts
     public IReadOnlySet<string> PublicInterfaceIds { get; init; } = new HashSet<string>();
     public bool? FirewallAllowsPrivate { get; init; }
     public bool? FirewallAllowsPublic { get; init; }
+    /// <summary>"Genel" ağda yalnız doğrudan kablonun adres aralığına (169.254/16) izin var mı?</summary>
+    public bool? FirewallAllowsPublicCable { get; init; }
 }
 
 /// <summary>Bağlantı durumundan tanı sonuçları çıkarır; hiçbir ayarı değiştirmez.</summary>
@@ -42,7 +44,13 @@ internal static class LinkDoctor
         if (facts.FirewallAllowsPrivate == false)
             Add(DiagnosticCodes.FirewallMissing, DiagnosticSeverity.Problem, isMac ? DiagnosticFix.OpenPrivacySettings : DiagnosticFix.AddFirewallRule);
         foreach (LocalLink link in physical.Where(l => facts.PublicInterfaceIds.Contains(l.InterfaceId) && facts.FirewallAllowsPublic != true))
-            Add(DiagnosticCodes.NetworkPublic, DiagnosticSeverity.Warning, DiagnosticFix.SetNetworkPrivate, link.InterfaceId, link.Name);
+        {
+            // Kabloda ağı "Özel" yapmak kalıcı olmaz: Windows her takılışta yeniden "Genel" sayar.
+            if (link.Kind != LinkKind.Usb4 || !IsLinkLocal(link))
+                Add(DiagnosticCodes.NetworkPublic, DiagnosticSeverity.Warning, DiagnosticFix.SetNetworkPrivate, link.InterfaceId, link.Name);
+            else if (facts.FirewallAllowsPublicCable != true)
+                Add(DiagnosticCodes.Usb4Blocked, DiagnosticSeverity.Problem, DiagnosticFix.AddFirewallRule, link.InterfaceId, link.Name);
+        }
 
         List<LocalLink> usb4 = physical.Where(l => l.Kind == LinkKind.Usb4).ToList();
         foreach (LocalLink link in usb4)

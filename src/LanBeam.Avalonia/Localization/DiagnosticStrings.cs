@@ -25,8 +25,13 @@ public static partial class Loc
 
         ["Str_Diag_Usb4LinkNoDevice_Title"] = ("Kablo bağlı, LanBeam karşıda görünmüyor", "The cable is connected, but LanBeam is not seen on the other side"),
         ["Str_Diag_Usb4LinkNoDevice_Body"] = (
-            "{0} arayüzü açık ama bu yolda bir LanBeam cihazı yanıt vermiyor.\n1. Diğer bilgisayarda LanBeam'in açık olduğuna bakın.\n2. Diğer bilgisayar Windows ise güvenlik duvarı kuralını oradaki LanBeam'den ekleyin; bu ağ «Genel» sayılıyorsa «Özel» yapın.\n3. Diğer bilgisayar Mac ise Gizlilik ve Güvenlik altındaki Yerel Ağ listesinde LanBeam'e izin verin.",
-            "{0} is up, but no LanBeam device responds on this path.\n1. Check that LanBeam is open on the other computer.\n2. If the other computer runs Windows, add the firewall rule from LanBeam there, and set this network to Private if it is Public.\n3. If the other computer is a Mac, allow LanBeam under Local Network in Privacy & Security."),
+            "{0} arayüzü açık ama bu yolda bir LanBeam cihazı yanıt vermiyor.\n1. Diğer bilgisayarda LanBeam'in açık olduğuna bakın.\n2. Diğer bilgisayar Windows ise güvenlik duvarı kuralını oradaki LanBeam'den yenileyin.\n3. Diğer bilgisayar Mac ise Gizlilik ve Güvenlik altındaki Yerel Ağ listesinde LanBeam'e izin verin.",
+            "{0} is up, but no LanBeam device responds on this path.\n1. Check that LanBeam is open on the other computer.\n2. If the other computer runs Windows, renew the firewall rule from LanBeam there.\n3. If the other computer is a Mac, allow LanBeam under Local Network in Privacy & Security."),
+
+        ["Str_Diag_Usb4Blocked_Title"] = ("Güvenlik duvarı USB4 kablosunu engelliyor", "The firewall is blocking the USB4 cable"),
+        ["Str_Diag_Usb4Blocked_Body"] = (
+            "Windows, {0} kablo ağını her takılışta «Genel» sayar ve gelen bağlantıları kapatır. Bu bilgisayar kablodan dosya alamaz ve karşıdaki cihazı kabloda göremez.\n1. Aşağıdaki düğmeyle güvenlik duvarı kuralını yenileyin. Kural «Genel» ağlarda yalnız doğrudan kabloya izin verir.\n2. Windows'un yönetici onayını kabul edin.",
+            "Windows treats the {0} cable network as Public each time it is plugged in and blocks incoming connections. This computer cannot receive files over the cable or see the other device on it.\n1. Renew the firewall rule with the button below. On Public networks the rule allows only a direct cable.\n2. Accept the Windows administrator prompt."),
 
         ["Str_Diag_Usb4NotSupported_Title"] = ("Bu bilgisayarda USB4 bulunamadı", "No USB4 found on this computer"),
         ["Str_Diag_Usb4NotSupported_Body"] = (
@@ -45,8 +50,8 @@ public static partial class Loc
 
         ["Str_Diag_NetworkPublic_Title"] = ("Windows {0} ağını «Genel» sayıyor", "Windows treats {0} as a Public network"),
         ["Str_Diag_NetworkPublic_Body"] = (
-            "LanBeam'in güvenlik duvarı kuralı yalnız «Özel» ağlarda geçerlidir. Ağ «Genel» kaldıkça bu yoldan dosya alınamayabilir ve diğer cihazlar bu bilgisayarı göremeyebilir. USB4 kablosu da ilk takıldığında «Genel» sayılabilir.\n1. Bu ağdaki cihazlara güveniyorsanız ağı «Özel» yapın. Yönetici onayı istenir.\n2. Kafe ya da otel gibi ortak bir ağdaysanız «Genel» bırakın.",
-            "LanBeam's firewall rule applies only on Private networks. While this network is Public, receiving files on this path may fail and other devices may not see this computer. A USB4 cable can also count as Public when first plugged in.\n1. If you trust the devices on this network, set it to Private. Administrator approval is required.\n2. On a shared network such as a café or hotel, leave it Public."),
+            "LanBeam'in güvenlik duvarı kuralı yalnız «Özel» ağlarda geçerlidir. Ağ «Genel» kaldıkça bu yoldan dosya alınamayabilir ve diğer cihazlar bu bilgisayarı göremeyebilir.\n1. Bu ağdaki cihazlara güveniyorsanız ağı «Özel» yapın. Yönetici onayı istenir.\n2. Kafe ya da otel gibi ortak bir ağdaysanız «Genel» bırakın.",
+            "LanBeam's firewall rule applies only on Private networks. While this network is Public, receiving files on this path may fail and other devices may not see this computer.\n1. If you trust the devices on this network, set it to Private. Administrator approval is required.\n2. On a shared network such as a café or hotel, leave it Public."),
 
         ["Str_Diag_FirewallMissing_Title"] = ("Güvenlik duvarı izni eksik", "Firewall permission is missing"),
         ["Str_Diag_FirewallMissing_Body"] = (

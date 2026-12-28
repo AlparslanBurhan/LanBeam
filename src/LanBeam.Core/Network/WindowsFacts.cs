@@ -20,6 +20,7 @@ internal static class WindowsFacts
             PublicInterfaceIds = TryRead(PublicInterfaces) ?? [],
             FirewallAllowsPrivate = rules is null ? null : !IsFirewallOn("StandardProfile") || IsAllowed(rules, exe, "Private"),
             FirewallAllowsPublic = rules is null ? null : !IsFirewallOn("PublicProfile") || IsAllowed(rules, exe, "Public"),
+            FirewallAllowsPublicCable = rules is null ? null : !IsFirewallOn("PublicProfile") || IsAllowed(rules, exe, "Public", cable: true),
         };
     }
 
@@ -62,7 +63,8 @@ internal static class WindowsFacts
     }
 
     /// <summary>Bu programa gelen TCP ve UDP'ye izin var mı? Engelleme kuralı izin kuralını ezer.</summary>
-    internal static bool IsAllowed(IEnumerable<string> rules, string exePath, string profile)
+    /// <param name="cable">Doğrudan kablo (169.254/16) soruluyor: yalnız o aralığa açık kurallar da sayılır.</param>
+    internal static bool IsAllowed(IEnumerable<string> rules, string exePath, string profile, bool cable = false)
     {
         bool tcp = false, udp = false;
         foreach (string rule in rules)
@@ -73,6 +75,8 @@ internal static class WindowsFacts
             if (app is null || !string.Equals(Environment.ExpandEnvironmentVariables(app), exePath, StringComparison.OrdinalIgnoreCase)) continue;
             List<string> profiles = fields.Where(f => f.StartsWith("Profile=", StringComparison.Ordinal)).ToList();
             if (profiles.Count > 0 && !profiles.Contains("Profile=" + profile)) continue; // profil yazmıyorsa hepsi
+
+            if (!cable && Value("RA4=")?.StartsWith("169.254.", StringComparison.Ordinal) == true) continue;
 
             string? protocol = Value("Protocol=");
             if (fields.Contains("Action=Block")) return false;
