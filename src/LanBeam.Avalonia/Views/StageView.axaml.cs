@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LanBeam.Ui.Controls;
 using LanBeam.Ui.Localization;
 using LanBeam.Ui.Scene;
 using LanBeam.Ui.Services;
@@ -25,8 +26,8 @@ public partial class StageView : UserControl
     /// <summary>Uzak fenerin adı ve kulesi, tek tıklama alanı olarak.</summary>
     private sealed class FarLabel
     {
-        public readonly TextBlock Text = new() { Classes = { "oneline" }, FontSize = 13.5, FontWeight = FontWeight.SemiBold };
-        public readonly Border Shade = new() { Padding = new Thickness(5, 1), Margin = new Thickness(5, 3), CornerRadius = new CornerRadius(8), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        public readonly OutlinedText Text = new() { Classes = { "oneline" }, FontSize = 13.5, FontWeight = FontWeight.SemiBold };
+        public readonly Border Name = new() { Padding = new Thickness(5, 1), Margin = new Thickness(5, 3), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
         public readonly Button Button = new()
         {
             Classes = { "bare", "sky" }, Padding = default, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
@@ -37,8 +38,8 @@ public partial class StageView : UserControl
 
         public FarLabel()
         {
-            Shade.Child = Text;
-            Button.Content = Shade;
+            Name.Child = Text;
+            Button.Content = Name;
             Box.Children.Add(Button);
         }
     }
@@ -118,6 +119,7 @@ public partial class StageView : UserControl
         SceneLayout at = _scene.Layout;
 
         // Kamera inerken gökyüzündeki metin sahneyle kayar ve erkenden söner.
+        if (at.Width < 1) return; // ilk yerleşimden önce
         double tilt = timeline.Tilt[t], shown = Math.Clamp(1 - tilt / 0.16, 0, 1);
         IsVisible = shown > 0;
         if (!IsVisible)
@@ -172,7 +174,7 @@ public partial class StageView : UserControl
     private void SyncFar(double t, SceneTimeline timeline, ScenePalette palette, SceneLayout at)
     {
         FarTower?[] towers = [.. Enumerable.Range(0, _far.Length).Select(i => timeline.Far.LastOrDefault(f => f.Slot == i && f.Rise[t] > 0))];
-        bool tight = towers[1] is not null && at.FarRoofY(1) - 46 > at.LampY + 16 * at.S &&
+        bool tight = towers[1] is not null && at.FarRoofY(1) - 38 > at.LampY + 6 * at.S &&
                      towers.Any(f => f?.Peer.Name.Length * 8 + 12 > 78 * at.Sx);
         for (int i = 0; i < _far.Length; i++)
         {
@@ -183,7 +185,7 @@ public partial class StageView : UserControl
             if (tower is null) continue;
 
             // Ad, komşusuna değmeden sığdığı kadar yazılır; tamamı ipucundadır. Darlıkta ortadaki fenerin adı bir satır yükselir.
-            double x = at.FarBase(i).X, top = at.FarRoofY(i) - 26 - (tight && i == 1 ? 20 : 0);
+            double x = at.FarBase(i).X, top = at.FarRoofY(i) - 26 - (tight && i == 1 ? 12 : 0);
             label.Button.Height = Math.Max(40, at.FarBase(i).Y - top);
             double gap = Enumerable.Range(0, _far.Length).Where(j => j != i && towers[j] is not null && !(tight && (i == 1 || j == 1)))
                 .Select(j => Math.Abs(at.FarBase(j).X - x)).Append(2 * (at.Right - 28 * at.S - x)).Append(160).Min();
@@ -196,16 +198,13 @@ public partial class StageView : UserControl
                 ToolTip.SetTip(label.Button, tower.Peer.Name);
                 AutomationProperties.SetName(label.Button, Loc.Format("Str_SelectDeviceFormat", tower.Peer.Name));
             }
-            label.Shade.Opacity = Math.Clamp((tower.Rise[t] - 0.8) / 0.18, 0, 1);
+            label.Name.Opacity = Math.Clamp((tower.Rise[t] - 0.8) / 0.18, 0, 1);
             label.Button.Foreground = Solid(palette.Ink);
-            bool shade = palette == ScenePalette.Dusk;
-            label.Shade.Background = shade ? Solid(DuskShade) : null;
-            label.Shade.BoxShadow = shade ? new BoxShadows(new BoxShadow { Blur = 9, Spread = 1, Color = DuskShade }) : default;
+            label.Text.Outline = Solid(palette == ScenePalette.Dusk ? DuskOutline : DayOutline);
         }
     }
 
-    /// <summary>Akşam ufkunun parlaklığında küçük ad AA karşıtlığını tutmaz; arkasına kenarı eriyen bir gölge konur.</summary>
-    private static readonly Color DuskShade = Color.Parse("#A80A1D29");
+    private static readonly Color DuskOutline = Color.Parse("#FF0A1D29"), DayOutline = Color.Parse("#B0FFF1CF");
 
     private static ImmutableSolidColorBrush Solid(Color c) => new(c);
 

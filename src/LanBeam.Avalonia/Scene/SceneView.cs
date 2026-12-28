@@ -18,7 +18,7 @@ public sealed class SceneView : Control
     /// <summary>Görüntü üretirken sabit an (ms); kare döngüsünü kapatır.</summary>
     public static double? FixedTime { get; set; }
 
-    /// <summary>Yüksek yenilemeli ekranda her ikinci ya da üçüncü tik çizilir: ~60 fps, düzenli aralık.</summary>
+    /// <summary>60 Hz'den hızlı ekranda da kare sayısı 60 dolayında kalır.</summary>
     private const double MinFrame = 13;
     private const double TiltDistance = 0.76;
 
@@ -41,12 +41,17 @@ public sealed class SceneView : Control
     private Brushes _brushes = new(ScenePalette.Dusk);
     private (Size Size, double Scale, ScenePalette Palette) _cacheKey;
     private Band? _middle, _land;
+    /// <summary>Yerine oturmuş hatların hazır çizimi; akışta yalnız kayan parçalar yeniden çizilir.</summary>
+    private readonly Dictionary<string, (LanePose Pose, Band Band)> _laneCache = [];
+
+    /// <summary>Bir hattın çizimini belirleyen her şey, akış fazı dışında.</summary>
+    private readonly record struct LanePose(LinkKind Kind, double Length, double Offset, double Opacity, double Cut, double Flare, double Flow);
 
     public SceneView()
     {
         IsHitTestVisible = false;
         ClipToBounds = true;
-        _wake = new DispatcherTimer(DispatcherPriority.Background);
+        _wake = new DispatcherTimer(DispatcherPriority.Render);
         _wake.Tick += (_, _) => { _wake.Stop(); Advance(); };
         _t = Now;
         Timeline = new SceneTimeline(_t);
@@ -81,6 +86,8 @@ public sealed class SceneView : Control
     /// <summary>Şimdiki anı çizer, hareket sürüyorsa sonraki kareyi ister.</summary>
     public void Advance()
     {
+        // Gizliyken gelen olay yalnız çizelgeyi değiştirir; pencere dönünce o anki durum çizilir.
+        if (_window is not null && !IsShown) return;
         _t = _lastFrame = Now;
         Frame?.Invoke(_t);
         InvalidateVisual();
@@ -106,7 +113,12 @@ public sealed class SceneView : Control
     private void OnAnimationFrame(TimeSpan _)
     {
         _requested = false;
-        if (Now - _lastFrame < MinFrame) Schedule();
+        if (Now - _lastFrame < MinFrame)
+        {
+            // Hızlı ekranda her tik için uyanmak yerine sistem saatinin bir sonraki adımı (~15,6 ms) beklenir.
+            _wake.Interval = TimeSpan.FromMilliseconds(8);
+            _wake.Start();
+        }
         else if (IsShown) Advance();
     }
 
@@ -162,6 +174,8 @@ public sealed class SceneView : Control
         _middle!.Draw(g);
         DrawSweep(g, at);
         foreach (LaneTracks lane in Timeline.Lanes.OrderBy(l => l.Lane.Kind == LinkKind.Usb4 ? 0 : 1)) DrawLane(g, at, lane);
+        foreach (string gone in _laneCache.Keys.Where(id => Timeline.Lanes.All(l => l.Lane.Id != id)).ToList())
+            if (_laneCache.Remove(gone, out var old)) old.Band.Bitmap.Dispose();
         DrawTower(g, new Point(at.Left, at.Base), at.S, 1, Timeline.Lamp[_t], 0);
         DrawTower(g, new Point(at.Right, at.Base), at.S, Timeline.Rise[_t], Timeline.On[_t], Timeline.Boost[_t]);
         _land!.Draw(g);
@@ -226,18 +240,44 @@ public sealed class SceneView : Control
 
     private void DrawLane(DrawingContext g, SceneLayout at, LaneTracks lane)
     {
-        double length = lane.Length[_t], opacity = lane.Opacity[_t], s = at.S;
-        if (length <= 0.001 || opacity <= 0.001) return;
         LinkKind kind = lane.Lane.Kind;
-        double cut = lane.Cut[_t], live = opacity * (1 - cut), swell = 1 + lane.Flare[_t];
-        double flow = Timeline.FlowOpacity[_t] * (1 - cut), phase = Timeline.Phase(_t) * s;
-        double offset = lane.Offset[_t] * s, left = at.Left, right = at.Right, end = left + (right - left) * length;
+        var pose = new LanePose(kind, lane.Length[_t], lane.Offset[_t], lane.Opacity[_t], lane.Cut[_t], lane.Flare[_t], Timeline.FlowOpacity[_t]);
+        if (pose.Length <= 0.001 || pose.Opacity <= 0.001) return;
+
+        bool settled = kind != LinkKind.WiFi && lane.All.All(x => _t >= x.End) && _t >= Timeline.FlowOpacity.End;
+        if (!settled) DrawBeam(g, at, pose);
+        else
+        {
+            if (!_laneCache.TryGetValue(lane.Lane.Id, out var cached) || cached.Pose != pose)
+            {
+                cached.Band?.Bitmap.Dispose();
+                double y = at.LampY + pose.Offset * at.S, reach = (Math.Abs(pose.Offset) + 52) * at.S;
+                cached = (pose, new Band(at.Width, y - reach, y + reach, _cacheKey.Scale, band => DrawBeam(band, at, pose)));
+                _laneCache[lane.Lane.Id] = cached;
+            }
+            cached.Band.Draw(g);
+        }
+
+        // Dalga akışı kendisi gösterir; düz hatlarda parlak parçalar kayar.
+        double flow = pose.Flow * (1 - pose.Cut);
+        if (flow <= 0.001 || kind == LinkKind.WiFi) return;
+        double left = at.Left, right = at.Right;
+        g.DrawGeometry(null, new ImmutablePen(new ImmutableSolidColorBrush(_palette.Core, flow * pose.Opacity), (kind == LinkKind.Usb4 ? 8 : 6) * at.S, lineCap: PenLineCap.Round),
+            Pulses(x => at.LampY + pose.Offset * at.S * Bend(Math.Min(x - left, right - x) / at.S), left, left + (right - left) * pose.Length, Timeline.Phase(_t) * at.S, at.S));
+    }
+
+    private void DrawBeam(DrawingContext g, SceneLayout at, LanePose pose)
+    {
+        LinkKind kind = pose.Kind;
+        double s = at.S, cut = pose.Cut, opacity = pose.Opacity, live = opacity * (1 - cut), swell = 1 + pose.Flare;
+        double flow = pose.Flow * (1 - cut), phase = Timeline.Phase(_t);
+        double offset = pose.Offset * s, left = at.Left, right = at.Right, end = left + (right - left) * pose.Length;
         bool usb = kind == LinkKind.Usb4;
 
         double Y(double x)
         {
             double y = at.LampY + offset * Bend(Math.Min(x - left, right - x) / s);
-            if (kind == LinkKind.WiFi) y += 9 * s * (1 - cut) * Math.Sin((x - left) / (right - left) * Math.PI * 14 - phase / s / 18);
+            if (kind == LinkKind.WiFi) y += 9 * s * (1 - cut) * Math.Sin((x - left) / (right - left) * Math.PI * 14 - phase / 18);
             return y;
         }
 
@@ -260,10 +300,6 @@ public sealed class SceneView : Control
             if (cut <= 0) g.DrawGeometry(null, new ImmutablePen(new ImmutableSolidColorBrush(color, opacity), (usb ? 13 * swell : 4) * s, lineJoin: PenLineJoin.Round), line);
             if (usb) g.DrawGeometry(null, new ImmutablePen(new ImmutableSolidColorBrush(_palette.Core, live), (5 - 2 * flow) * swell * s, lineJoin: PenLineJoin.Round), line);
         }
-        // Dalga akışı kendisi gösterir; düz hatlarda parlak parçalar kayar.
-        if (flow > 0.001 && kind != LinkKind.WiFi)
-            g.DrawGeometry(null, new ImmutablePen(new ImmutableSolidColorBrush(_palette.Core, flow * opacity), (usb ? 8 : 6) * s, lineCap: PenLineCap.Round),
-                Pulses(Y, left, end, phase, s));
     }
 
     /// <summary>
@@ -365,6 +401,8 @@ public sealed class SceneView : Control
         var key = (Bounds.Size, scale, _palette);
         if (_middle is not null && _cacheKey == key) return;
         _cacheKey = key;
+        foreach ((_, Band band) in _laneCache.Values) band.Bitmap.Dispose();
+        _laneCache.Clear();
         _middle?.Bitmap.Dispose();
         _land?.Bitmap.Dispose();
         Matrix stretch = Matrix.CreateScale(at.Sx, at.Sy);

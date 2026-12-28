@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using LanBeam.Ui.Scene;
 using LanBeam.Ui.Services;
 using LanBeam.Ui.Session;
@@ -38,6 +40,12 @@ public partial class MainWindow : Window
         Look.Changed += ApplyLook;
         ApplyLook();
         Activated += (_, _) => Look.Apply();
+        Opened += (_, _) =>
+        {
+            // Küçült/kapat düğmeleri pencerenin stil ağacında değil: üst çubuğun değişen rengine elle bağlanır.
+            if (this.GetVisualDescendants().OfType<CaptionButtons>().FirstOrDefault() is { } buttons)
+                buttons.Foreground = (IBrush)Resources["HeaderInk"]!;
+        };
         NavList.SelectedIndex = 0;
         if (App.Session is DemoSession { Instant: false } demo) BuildDemoBar(demo);
     }

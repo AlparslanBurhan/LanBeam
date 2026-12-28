@@ -64,7 +64,11 @@ public sealed class TransferItemViewModel : ObservableObject
         : Format.Bytes(Transfer.BytesTransferred);
 
     public bool IsMoving => Transfer.State == TransferState.Transferring;
-    public double BytesPerSecond => IsMoving ? _total.Speed : 0;
+    /// <summary>
+    /// Canlı yolların toplamı: bir yol kopunca eski hızın ortalaması değil, kalan yolların hızı görünür.
+    /// Yol bilgisi yoksa toplam sayaç.
+    /// </summary>
+    public double BytesPerSecond => !IsMoving ? 0 : Transfer.Lanes is { Count: > 0 } lanes ? lanes.Sum(LaneSpeed) : _total.Speed;
     /// <summary>Hız ölçülene kadar "0 MB/sn" yerine boş.</summary>
     public string SpeedText => BytesPerSecond > 0 ? Format.Speed(BytesPerSecond) : "";
     public string EtaText => BytesPerSecond > 0
@@ -124,7 +128,12 @@ public sealed class TransferItemViewModel : ObservableObject
         else if (seconds > 0.2)
         {
             _total.Add(Transfer.BytesTransferred, seconds);
-            foreach (LaneShare lane in lanes) MeterOf(lane).Add(lane.Bytes, seconds);
+            foreach (LaneShare lane in lanes)
+            {
+                // Kopuk yolun ölçümü geri gelince baştan başlar.
+                if (lane.IsUp) MeterOf(lane).Add(lane.Bytes, seconds);
+                else MeterOf(lane).Reset(lane.Bytes);
+            }
         }
         else return;
         measured?.Invoke();
@@ -164,8 +173,10 @@ public sealed class TransferItemViewModel : ObservableObject
                 viaLanes > 0 ? Loc.Format("Str_ShareFormat", Format.Percent(Math.Round((double)l.Bytes / viaLanes, 2))) : "",
                 Format.Bytes(l.Bytes),
             }.Where(s => s.Length > 0));
-            return new LaneRow(l.Path.Local.Kind, l.IsUp, Format.LinkName(l.Path.Local.Kind), detail,
-                !l.IsUp ? Loc.Get("Str_PathDown") : speed > 0 ? Format.Speed(speed) : "");
+            // Duraklatınca ve bitince kapanan bağlantı kopmuş sayılmaz.
+            bool up = l.IsUp || !(IsMoving || Transfer.State == TransferState.Reconnecting);
+            return new LaneRow(l.Path.Local.Kind, up, Format.LinkName(l.Path.Local.Kind), detail,
+                !up ? Loc.Get("Str_PathDown") : speed > 0 ? Format.Speed(speed) : "");
         }).ToList();
         if (earlier > total * 0.005 && lanes.Count > 0)
             rows.Add(new LaneRow(LinkKind.Unknown, true, Loc.Get("Str_EarlierPart"), Format.Bytes(earlier), ""));

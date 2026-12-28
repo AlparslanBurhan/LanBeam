@@ -75,6 +75,7 @@ public partial class IncomingOfferWindow : DialogWindow
 
         _decided = true;
         _offer.Accept(destination);
+        App.MainVm.BringToStage(_offer.SenderDeviceId);
         AppFlows.ShowTransferWith(_offer.SenderDeviceId);
         Close();
     }

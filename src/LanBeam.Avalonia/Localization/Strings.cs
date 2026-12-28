@@ -25,24 +25,15 @@ public static partial class Loc
         ["Str_LinkShort_Unknown"] = ("Ağ", "Network"),
 
         // Ana ekran
-        ["Str_ThisDevice"] = ("Bu bilgisayar", "This computer"),
         ["Str_Paired"] = ("Eşleşti", "Paired"),
         ["Str_NotPaired"] = ("İlk gönderimde kod sorulur", "Asks for a code on first send"),
-        ["Str_ViaDirect"] = ("İki bilgisayar doğrudan bağlı", "The two computers are directly connected"),
-        ["Str_ViaNetwork"] = ("Aynı ağ üzerinden", "Over the same network"),
-        ["Str_ViaBoth"] = ("Dosyalar iki yoldan birden gider", "Files travel over both paths at once"),
-        ["Str_PathInUse"] = ("Kullanılıyor", "In use"),
-        ["Str_PathWillUse"] = ("Kullanılacak", "Will be used"),
-        ["Str_PathStandby"] = ("Yedekte", "Standby"),
         ["Str_PathDown"] = ("Koptu", "Disconnected"),
         ["Str_SendFiles"] = ("Dosya seç", "Choose files"),
         ["Str_SendFolder"] = ("Klasör seç", "Choose folder"),
-        ["Str_DragHint"] = ("ya da dosyaları bu pencereye bırakın", "or drop files onto this window"),
         ["Str_DropHereFormat"] = ("Bırakın, {0} cihazına gönderilsin", "Drop to send to {0}"),
         ["Str_SearchingDevices"] = ("Cihaz aranıyor", "Looking for devices"),
         ["Str_SearchingDevicesHint"] = ("Aynı ağda olun ya da iki bilgisayarı USB4 kablosuyla bağlayın.", "Use the same network, or connect the two computers with a USB4 cable."),
         ["Str_OpenTroubleshoot"] = ("Sorun gider", "Troubleshoot"),
-        ["Str_OtherDevices"] = ("Bulunan cihazlar", "Devices found"),
 
         // Aktarımlar
         ["Str_TransfersTitle"] = ("Aktarımlar", "Transfers"),
@@ -78,7 +69,6 @@ public static partial class Loc
         // Bağlantılar
         ["Str_LinksTitle"] = ("Bağlantılar", "Connections"),
         ["Str_NoLinks"] = ("Çalışan bir ağ bağlantısı görünmüyor.", "No working network connection found."),
-        ["Str_LinkSeesFormat"] = ("Bu yolda görünen: {0}", "Seen on this path: {0}"),
         ["Str_LinkSeesNone"] = ("Cihaz görünmüyor", "No device seen"),
         ["Str_PathModeTitle"] = ("Birden çok yol varsa", "When there is more than one path"),
         ["Str_PathMode_Auto"] = ("Otomatik", "Automatic"),
@@ -87,7 +77,6 @@ public static partial class Loc
         ["Str_PathMode_FastestOnly_Hint"] = ("Diğer bağlantılar aktarım için kullanılmaz.", "Other connections are not used for transfers."),
         ["Str_PathMode_Combined"] = ("Hepsi birden", "All at once"),
         ["Str_PathMode_Combined_Hint"] = ("Dosyalar bütün yollara hızlarına göre paylaştırılır.", "Files are split across every path according to speed."),
-        ["Str_TroubleshootTitle"] = ("Sorun gider", "Troubleshoot"),
         ["Str_RunCheck"] = ("Yeniden denetle", "Check again"),
         ["Str_Checking"] = ("Bağlantılar denetleniyor…", "Checking connections…"),
         ["Str_NothingFound"] = ("Denetimde bildirilecek bir şey çıkmadı.", "The check has nothing to report."),
@@ -140,11 +129,8 @@ public static partial class Loc
         ["Str_FingerprintFormat"] = ("Cihaz kimliği (SHA-256): {0}", "Device identity (SHA-256): {0}"),
 
         // Gelen teklif
-        ["Str_IncomingTitle"] = ("Gelen dosya isteği", "Incoming file request"),
         ["Str_WantsToSendFormat"] = ("«{0}» size dosya göndermek istiyor", "«{0}» wants to send you files"),
         ["Str_OfferDetailFormat"] = ("{0}, {1} dosya", "{0}, {1} files"),
-        ["Str_WillAskFolder"] = ("Kabul ederseniz kaydedilecek klasör sorulacak.", "If you accept, you'll be asked where to save."),
-        ["Str_SaveToFormat"] = ("Kaydedilecek yer: {0}", "Will be saved to: {0}"),
         ["Str_Reject"] = ("Reddet", "Reject"),
         ["Str_Accept"] = ("Kabul et", "Accept"),
         ["Str_ChooseSaveFolder"] = ("Dosyalar nereye kaydedilsin?", "Where should the files be saved?"),
@@ -213,6 +199,7 @@ public static partial class Loc
         ["Str_Receiving"] = ("Alınıyor", "Receiving"),
         ["Str_DropFiles"] = ("Dosyaları buraya bırakın", "Drop files here"),
         ["Str_OpenOther"] = ("Diğer bilgisayarda LanBeam'i açın", "Open LanBeam on the other computer"),
+        ["Str_NotCompleted"] = ("Tamamlanamadı", "Not completed"),
         ["Str_NewTransfer"] = ("Yeni gönderim", "New transfer"),
         ["Str_Stage_Connecting"] = ("Bağlanıyor", "Connecting"),
         ["Str_Stage_Pairing"] = ("Kod bekleniyor", "Waiting for the code"),

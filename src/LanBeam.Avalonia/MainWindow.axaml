@@ -16,11 +16,6 @@
         <SolidColorBrush x:Key="HeaderInk" Color="#FDF3E1" />
         <SolidColorBrush x:Key="HeaderDim" Color="#C3D2D6" />
     </Window.Resources>
-    <Window.Styles>
-        <Style Selector="CaptionButtons">
-            <Setter Property="Foreground" Value="{DynamicResource HeaderInk}" />
-        </Style>
-    </Window.Styles>
 
     <Panel>
         <s:SceneView x:Name="Scene" />

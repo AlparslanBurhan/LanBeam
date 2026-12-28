@@ -3,6 +3,7 @@
 // Zaman sabittir: sahne her karede verilen ana çizilir, bu yüzden aynı komut aynı görüntüyü üretir.
 using Avalonia;
 using Avalonia.Headless;
+using LanBeam.Core.Transfer;
 using LanBeam.Shots;
 using LanBeam.Ui;
 using LanBeam.Ui.Localization;
@@ -43,8 +44,19 @@ foreach (string language in new[] { "tr", "en" })
             Page("ana-hazir", "find", 8);
             Page("ana-cihazlar", "devices", 5);
             Page("ana-liste", "devices", 5, t => t.OpenList());
-            Page("ana-aktarim", "transfer", 9);
-            Page("ana-bitti", "transfer", 20);
+            Page("ana-aktarim", "transfer", 11);
+            Page("ana-bitti", "transfer", 22);
+            void State(string name, string scenario, TransferState state, TransferFailure? failure = null) =>
+                Page($"durum-{name}", scenario, 5, t => { t.Demo.SetTransfer(state, failure); t.Run(2); });
+            State("baglaniyor", "drop", TransferState.Connecting);
+            State("kod", "drop", TransferState.Pairing);
+            State("onay", "drop", TransferState.WaitingApproval);
+            State("duraklatildi", "drop", TransferState.Paused);
+            State("duraklatildi-neden", "drop", TransferState.Paused, new(TransferFailureCode.PeerNotResponding));
+            State("gonderen-duraklatti", "receive", TransferState.Paused, new(TransferFailureCode.PausedByPeer));
+            State("yeniden-baglaniyor", "drop", TransferState.Reconnecting, new(TransferFailureCode.ConnectionLost));
+            State("reddedildi", "drop", TransferState.Rejected, new(TransferFailureCode.RejectedByPeer));
+            State("hata-uzun", "drop", TransferState.Failed, new(TransferFailureCode.PeerIdentityChanged, language == "en" ? "Studio" : "Stüdyo"));
             Page("ana-kopan", "drop", 6);
             Page("ana-alma", "receive", 5);
             Page("ana-yanitsiz", "silent", 8);
@@ -108,7 +120,7 @@ Motion("acilis", "devices", 0, [100, 600, 1000, 1500, 2000, 2600]);
 Motion("kayboldu", "lost", 3, [100, 250, 450, 700, 900, 1400]);
 Motion("sondu", "silent", 3, [100, 250, 450, 900, 1800]);
 Motion("degistir", "switch", 3, [150, 350, 550, 800, 1000, 1200, 1300, 1900]);
-Motion("aktarim", "transfer", 3, [100, 300, 500, 700, 1200, 4300, 7000, 9100, 9300, 9600, 10400]);
+Motion("aktarim", "transfer", 3, [100, 300, 500, 700, 1200, 1900, 2100, 2300, 2700, 4000, 7000, 10600, 10800, 11000, 11300, 12000]);
 Motion("kopma", "drop", 4, [50, 150, 300, 1400, 5050, 5200, 5350, 5500, 6000]);
 Motion("alma", "receive", 3, [0, 200, 400]);
 Motion("sayfa", "devices", 4, [100, 200, 300, 400, 550, 650], t => t.Go(Section.Links, settle: false));

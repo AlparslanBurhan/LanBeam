@@ -16,7 +16,7 @@ namespace LanBeam.Ui.Session;
 public sealed class DemoSession : ILanSession
 {
     public static readonly string[] Scenarios =
-        ["find", "devices", "switch", "transfer", "drop", "receive", "several", "silent", "lost", "empty"];
+        ["find", "devices", "switch", "transfer", "drop", "receive", "several", "silent", "lost", "fail", "empty"];
 
     private const string StudioId = "demo-studio", LaptopId = "demo-laptop", MiniId = "demo-mini", OfficeId = "demo-office";
 
@@ -116,7 +116,10 @@ public sealed class DemoSession : ILanSession
                 break;
             case "transfer":
                 AddStudio();
-                At(3, () => Transfer(Footage(14.6, 0)));
+                DemoTransfer sent = Footage(14.6, 0, TransferState.Connecting);
+                At(3, () => Transfer(sent));
+                At(3.5, () => sent.Set(TransferState.WaitingApproval));
+                At(5, () => sent.Set(TransferState.Transferring));
                 break;
             case "drop":
                 AddStudio();
@@ -150,6 +153,13 @@ public sealed class DemoSession : ILanSession
                 AddMini();
                 At(3, () => Lose(MiniId));
                 break;
+            case "fail":
+                AddStudio();
+                DemoTransfer failing = Footage(240, 0.42);
+                Transfer(failing);
+                At(4, () => failing.Set(TransferState.Reconnecting, new TransferFailure(TransferFailureCode.ConnectionLost)));
+                At(8, () => failing.Set(TransferState.Failed, new TransferFailure(TransferFailureCode.PeerNotResponding)));
+                break;
             case "stress":
                 // Uzun adlar, çok yol ve çok cihaz: yalnız görüntü üreticide, metinlerin sığdığını denetlemek için.
                 string name = T("Muhasebe Departmanı Yedek Bilgisayarı 2", "Accounting Department Backup Computer 2");
@@ -178,9 +188,12 @@ public sealed class DemoSession : ILanSession
         AddMini();
     }
 
-    private static DemoTransfer Footage(double gigabytes, double done) => new(TransferDirection.Send,
+    private static DemoTransfer Footage(double gigabytes, double done, TransferState state = TransferState.Transferring) => new(TransferDirection.Send,
         T("Kapadokya çekimleri", "Cappadocia footage"), T("Stüdyo", "Studio"), StudioId, 312, (long)(gigabytes * (1L << 30)),
-        [new(On(Usb4, "169.254.10.2"), 1_536L << 20), new(On(Lan, "192.168.1.41"), 246L << 20)], done);
+        [new(On(Usb4, "169.254.10.2"), 1_536L << 20), new(On(Lan, "192.168.1.41"), 246L << 20)], done, state);
+
+    /// <summary>Görüntü üretici: sahnedeki aktarımı istenen duruma getirir.</summary>
+    internal void SetTransfer(TransferState state, TransferFailure? failure = null) => _transfers[^1].Set(state, failure);
 
     public void Lose(string id)
     {
@@ -344,11 +357,12 @@ public sealed class DemoSession : ILanSession
         public int FileCount { get; }
         public long BytesTransferred => Math.Min(TotalBytes, _lanes.Sum(l => l.Bytes));
         public TransferState State { get; private set; }
-        public TransferFailure? Failure => null;
+        public TransferFailure? Failure { get; private set; }
         public IReadOnlyList<LaneShare> Lanes => [.. _lanes.Select(l => new LaneShare(l.Path, l.Bytes, l.IsUp))];
         public bool CanPause => Direction == TransferDirection.Send && State == TransferState.Transferring;
         public bool CanResume => Direction == TransferDirection.Send && State == TransferState.Paused;
-        public bool CanCancel => State is TransferState.Transferring or TransferState.Paused;
+        public bool CanCancel => State is not (TransferState.Completed or TransferState.Failed or TransferState.Rejected or TransferState.Cancelled) &&
+                                 !(Direction == TransferDirection.Receive && State == TransferState.Paused);
 
         public void Pause() => Set(TransferState.Paused);
         public void Resume() => Set(TransferState.Transferring);
@@ -365,9 +379,9 @@ public sealed class DemoSession : ILanSession
             if (BytesTransferred >= TotalBytes) Set(TransferState.Completed);
         }
 
-        private void Set(TransferState state)
+        public void Set(TransferState state, TransferFailure? failure = null)
         {
-            State = state;
+            (State, Failure) = (state, failure);
             Changed?.Invoke();
         }
     }

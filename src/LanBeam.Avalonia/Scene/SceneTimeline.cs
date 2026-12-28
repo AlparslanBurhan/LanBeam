@@ -10,7 +10,7 @@ public sealed class LaneTracks(SceneLane lane)
     public Track Cut { get; } = new(0);
     public Track Flare { get; } = new(0);
     internal bool IsLeaving { get; set; }
-    internal IEnumerable<Track> All => [Length, Offset, Opacity, Cut, Flare];
+    internal Track[] All => [Length, Offset, Opacity, Cut, Flare];
     internal bool IsGone(double t) => IsLeaving && t >= All.Max(x => x.End);
 }
 

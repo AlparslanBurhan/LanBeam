@@ -74,17 +74,18 @@
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
                         <TextBlock Classes="heading oneline" Text="{Binding Transfer.Title}" ToolTip.Tip="{Binding Transfer.Title}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Classes="heading num" Text="{Binding Transfer.PercentText}" IsVisible="{Binding !IsOver}" VerticalAlignment="Center" Margin="16,0,0,0" />
-                        <TextBlock Grid.Column="1" Classes="heading oneline" Classes.warn="{Binding IsFailed}" Text="{Binding ResultText}" ToolTip.Tip="{Binding ResultText}"
-                                   IsVisible="{Binding IsOver}" MaxWidth="380" VerticalAlignment="Center" Margin="16,0,0,0" />
+                        <TextBlock Grid.Column="1" Classes="heading oneline" Classes.warn="{Binding IsFailed}" Text="{Binding ResultText}"
+                                   IsVisible="{Binding IsOver}" VerticalAlignment="Center" Margin="16,0,0,0" />
                         <Panel Grid.Column="2">
                             <Button Content="{DynamicResource Str_Pause}" Command="{Binding Transfer.PauseCommand}" IsVisible="{Binding Transfer.CanPause, FallbackValue=False}" Margin="12,0,0,0" />
                             <Button Classes="primary" Content="{DynamicResource Str_Resume}" Command="{Binding Transfer.ResumeCommand}" IsVisible="{Binding Transfer.CanResume, FallbackValue=False}" Margin="12,0,0,0" />
                         </Panel>
-                        <Button Grid.Column="3" Content="{DynamicResource Str_Cancel}" Command="{Binding Transfer.CancelCommand}" IsVisible="{Binding !IsOver}" Margin="12,0,0,0" />
-                        <Button Grid.Column="4" Classes="primary" Content="{DynamicResource Str_NewTransfer}" IsVisible="{Binding IsOver}" Click="NewTransfer_Click" Margin="12,0,0,0" />
+                        <Button Grid.Column="3" Content="{DynamicResource Str_Cancel}" Command="{Binding Transfer.CancelCommand}" IsVisible="{Binding !CanDismiss}" Margin="12,0,0,0" />
+                        <Button Grid.Column="4" Classes="primary" Content="{DynamicResource Str_NewTransfer}" IsVisible="{Binding CanDismiss}" Click="NewTransfer_Click" Margin="12,0,0,0" />
                     </Grid>
-                    <c:SegmentBar Segments="{Binding Transfer.Segments}" Track="{DynamicResource Track}" Height="8" />
-                    <Grid ColumnDefinitions="*,Auto">
+                    <c:SegmentBar Segments="{Binding Transfer.Segments}" Track="{DynamicResource Track}" Height="8" IsVisible="{Binding HasBar}" />
+                    <TextBlock Text="{Binding Reason}" IsVisible="{Binding HasReason}" LineHeight="20" />
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !HasReason}">
                         <ItemsControl ItemsSource="{Binding Lanes}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="24" /></ItemsPanelTemplate>

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -7,6 +8,8 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LanBeam.Ui;
+using LanBeam.Ui.Controls;
+using LanBeam.Ui.Localization;
 using LanBeam.Ui.Scene;
 using LanBeam.Ui.Services;
 using LanBeam.Ui.Session;
@@ -29,11 +32,22 @@ internal sealed class Studio(string folder, string? filter)
     public static DemoSession Attach(string scenario, string language, bool day, bool motion = true)
     {
         SceneView.FixedTime = 0;
+        ForgetLastWindow();
         var demo = new DemoSession(scenario, language) { Instant = true };
         demo.Look.Theme = day ? ThemeMode.Day : ThemeMode.Dusk;
         demo.Look.Motion = motion ? MotionMode.On : MotionMode.Off;
         App.Attach(demo);
         return demo;
+    }
+
+    /// <summary>
+    /// Uygulamada tek pencere vardır ve uygulamayla yaşar; burada yüzlercesi açılır. Kapananlar statik olaylara
+    /// abone kalırsa her yeni pencere hepsini birden günceller.
+    /// </summary>
+    private static void ForgetLastWindow()
+    {
+        foreach ((Type type, string name) in new[] { (typeof(Look), nameof(Look.Changed)), (typeof(Loc), nameof(Loc.LanguageChanged)), (typeof(App), nameof(App.AvatarChanged)) })
+            type.GetField(name, BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, null);
     }
 
     public Take Open(string scenario, string language, bool day, Size size, bool motion = true)
@@ -102,36 +116,48 @@ internal sealed class Studio(string folder, string? filter)
     {
         TextBlock[] texts = [.. Texts(window)];
         double[] opacity = [.. texts.Select(t => t.Opacity)];
-        foreach (TextBlock t in texts) t.Opacity = 0;
+        using WriteableBitmap? full = window.CaptureRenderedFrame();
+        IBrush?[] inks = [.. texts.Select(t => t.Foreground)];
+        // Konturlu metinde kontur kalır: harfe değen zemin odur.
+        foreach (TextBlock t in texts)
+            if (t is OutlinedText) t.Foreground = Brushes.Transparent;
+            else t.Opacity = 0;
         Settle();
         using WriteableBitmap? frame = window.CaptureRenderedFrame();
-        for (int i = 0; i < texts.Length; i++) texts[i].Opacity = opacity[i];
+        for (int i = 0; i < texts.Length; i++) (texts[i].Opacity, texts[i].Foreground) = (opacity[i], inks[i]);
         Settle();
-        if (frame is null) return;
+        if (frame is null || full is null) return;
 
-        using ILockedFramebuffer pixels = frame.Lock();
+        using ILockedFramebuffer pixels = frame.Lock(), written = full.Lock();
         foreach (TextBlock text in texts)
         {
             if (text.Foreground is not ISolidColorBrush ink || text.TranslatePoint(default, window) is not { } at) continue;
             // Kaydırılan sayfada görünmeyen satırlar ölçülmez.
             if (text.FindAncestorOfType<ScrollViewer>() is { } scroll && scroll.TranslatePoint(default, window) is { } top &&
                 (at.Y < top.Y || at.Y + text.Bounds.Height > top.Y + scroll.Bounds.Height)) continue;
-            double ratio = Worst(pixels, new Rect(at, text.Bounds.Size), ink.Color);
+            double ratio = Worst(pixels, text is OutlinedText ? written : null, new Rect(at, text.Bounds.Size), ink.Color);
             if (ratio < 4.5 && text.IsEffectivelyEnabled) Report($"karşıtlık {name}: \"{Content(text)}\" {ratio:0.00}");
         }
     }
 
-    private static unsafe double Worst(ILockedFramebuffer pixels, Rect area, Color ink)
+    private static unsafe double Worst(ILockedFramebuffer pixels, ILockedFramebuffer? written, Rect area, Color ink)
     {
         static double Linear(double c) => (c /= 255) <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
         static double Luminance(double r, double g, double b) => 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);
         bool bgra = pixels.Format == PixelFormat.Bgra8888;
         double front = Luminance(ink.R, ink.G, ink.B);
         var ratios = new List<double>();
-        for (int y = Math.Max(0, (int)area.Y); y < Math.Min(pixels.Size.Height, area.Bottom); y += 2)
-            for (int x = Math.Max(0, (int)area.X); x < Math.Min(pixels.Size.Width, area.Right); x += 2)
+        for (int y = Math.Max(0, (int)area.Y); y < Math.Min(pixels.Size.Height, area.Bottom); y++)
+            for (int x = Math.Max(0, (int)area.X); x < Math.Min(pixels.Size.Width, area.Right); x++)
             {
                 byte* p = (byte*)pixels.Address + y * pixels.RowBytes + x * 4;
+                if (written is not null)
+                {
+                    // Yalnız harfin kendi pikselleri: kontur harfin kenarını kaplar.
+                    byte* q = (byte*)written.Address + y * written.RowBytes + x * 4;
+                    double shown = bgra ? Luminance(q[2], q[1], q[0]) : Luminance(q[0], q[1], q[2]);
+                    if (Math.Abs(shown - front) > 0.04) continue;
+                }
                 double back = bgra ? Luminance(p[2], p[1], p[0]) : Luminance(p[0], p[1], p[2]);
                 ratios.Add((Math.Max(front, back) + 0.05) / (Math.Min(front, back) + 0.05));
             }

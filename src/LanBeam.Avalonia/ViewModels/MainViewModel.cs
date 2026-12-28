@@ -43,7 +43,7 @@ public sealed class MainViewModel : ObservableObject
         });
         Transfers.CollectionChanged += (_, _) =>
         {
-            OnPropertyChanged(nameof(HasTransfers));
+            Stage.Refresh();
             OnPropertyChanged(nameof(NoTransfers));
             OnPropertyChanged(nameof(HasFinished));
         };
@@ -64,7 +64,6 @@ public sealed class MainViewModel : ObservableObject
 
     public bool NoDevices => Devices.Count == 0;
     public bool HasAbsent => Absent.Count > 0;
-    public bool HasTransfers => Transfers.Count > 0;
     public bool NoTransfers => Transfers.Count == 0;
     public bool HasFinished => Transfers.Any(t => t.IsFinished);
     public int ActiveCount => Transfers.Count(t => t.IsActive);
@@ -203,13 +202,18 @@ public sealed class MainViewModel : ObservableObject
         };
         _ticker.Start();
         // Aktarım başlayan cihaz sahneye gelsin; sahnede süren bir aktarım varsa yeri değişmesin.
-        bool busy = SelectedDevice is { } s && Transfers.Any(t => t != item && t.IsActive && t.Transfer.PeerDeviceId == s.DeviceId);
-        if (item.IsActive && !busy && Devices.FirstOrDefault(d => d.DeviceId == transfer.PeerDeviceId) is { } device)
-        {
-            _picked |= item.IsSend;
-            SelectedDevice = device;
-        }
+        if (item.IsActive) BringToStage(transfer.PeerDeviceId, item);
         Tick();
+    }
+
+    /// <summary>Görünen cihazı karşı kıyıya getirir; sahnede süren bir aktarım varsa dokunmaz.</summary>
+    /// <param name="starting">Yeni başlayan aktarımın kendisi: engel sayılmaz.</param>
+    public void BringToStage(string deviceId, TransferItemViewModel? starting = null)
+    {
+        if (SelectedDevice is { } s && Transfers.Any(t => t != starting && t.IsActive && t.Transfer.PeerDeviceId == s.DeviceId)) return;
+        if (Devices.FirstOrDefault(d => d.DeviceId == deviceId) is not { } device) return;
+        _picked |= starting?.IsSend == true;
+        SelectedDevice = device;
     }
 
     private void Tick()
