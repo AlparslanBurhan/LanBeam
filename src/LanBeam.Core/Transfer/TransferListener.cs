@@ -335,8 +335,13 @@ public sealed class TransferListener : IDisposable
         Task<ReceivedMessage?> readTask = channel.ReceiveAsync(ct);
         string? destination;
 
-        if (PartialState.TryLoad(partialPath) is { AutoResume: true } previous &&
-            Directory.Exists(previous.DestinationRoot))
+        PartialState? previous = PartialState.TryLoad(partialPath);
+        if (previous is { AutoResume: true } && offer.AskAgain)
+        {
+            previous.AutoResume = false;
+            previous.Save(partialPath); // kullanıcı şimdi reddederse izin sonraki teklifte geri gelmesin
+        }
+        if (previous is { AutoResume: true } && Directory.Exists(previous.DestinationRoot))
         {
             // Kopan/duraklatılan bu içeriği kullanıcı bu klasöre zaten kabul etmişti: sormadan devam.
             destination = previous.DestinationRoot;

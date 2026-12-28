@@ -32,6 +32,12 @@ internal sealed record TransferTimings
     /// </summary>
     public TimeSpan Reattach { get; init; } = TimeSpan.FromSeconds(12);
 
+    /// <summary>Daha hızlı bir yol (geri takılan kablo) aktarım ona taşınmadan önce bu kadar süre görünür kalmalı.</summary>
+    public TimeSpan PathSettle { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Bundan kısa sürede bitecek aktarım yol değiştirmez: geçiş kazandırmaz.</summary>
+    public TimeSpan WorthMoving { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>İlk yeniden bağlanma beklemesinin yarısı; her başarısız denemede katlanır.</summary>
     public TimeSpan ReconnectUnit { get; init; } = TimeSpan.FromSeconds(1);
 }

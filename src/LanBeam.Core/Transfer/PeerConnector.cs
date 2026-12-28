@@ -78,6 +78,23 @@ internal sealed class PeerConnector(X509Certificate2 certificate, TrustedDeviceS
         }
     }
 
+    /// <summary>Bu yoldan aynı cihaza gerçekten bağlanılabiliyor mu? Keşifte görünen yolu güvenlik duvarı kapatıyor olabilir.</summary>
+    public async Task<bool> CanReachAsync(DeviceInfo target, DevicePath path, string peerFingerprint, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timings.ExtraPath);
+        try
+        {
+            PeerConnection connection = await ConnectAsync(target, path, limit.Token).ConfigureAwait(false);
+            await using SslStream stream = connection.Stream;
+            return string.Equals(connection.PeerFingerprint, peerFingerprint, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Kabul edilmiş oturuma ek bağlantı (veri akışı ya da yeni kontrol kanalı) açar.</summary>
     public async Task<SslStream> JoinSessionAsync(DeviceInfo target, DevicePath path, string purpose, int lane,
         string peerFingerprint, AcceptMessage accept, CancellationToken ct)

@@ -20,7 +20,7 @@ Paths are ranked with USB4 first, then by link speed, and virtual adapters (VPN)
 | Fastest | Uses one path only. |
 | All at once | Splits files across every separate path. |
 
-Connections are tied to the chosen interface, so traffic does not drift to another one. If a path fails while another is in use, unfinished chunks go to the remaining path. If it was the only one in use, the sender reconnects over the next available path and continues. A path that comes back is used from the next transfer on.
+Connections are tied to the chosen interface, so traffic does not drift to another one. If a path fails while another is in use, unfinished chunks go to the remaining path. If it was the only one in use, the sender reconnects over the next available path and continues. If a path at least twice as fast comes back (a cable plugged in again), the sender first checks that it can connect there, then moves the transfer over from where it was. A transfer with less than 10 seconds left stays where it is.
 
 With a 0.4.x receiver, one path is used.
 
@@ -33,6 +33,6 @@ With a 0.4.x receiver, one path is used.
 
 ## Pausing and resuming
 
-The receiver keeps a record of finished chunks for each sender and content. When the same content arrives again after a pause or a lost connection, it continues in the same folder without asking. If a partly received file has changed on disk in the meantime, its chunks are checked again before they are skipped.
+The receiver keeps a record of finished chunks for each sender and content. When the same content arrives again after a pause or a lost connection, it continues in the same folder without asking. If the sender had cancelled it, the receiver is asked again. If a partly received file has changed on disk in the meantime, its chunks are checked again before they are skipped.
 
 If you cancelled the transfer yourself, sending it again asks first.

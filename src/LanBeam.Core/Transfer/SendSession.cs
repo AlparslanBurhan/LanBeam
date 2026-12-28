@@ -36,6 +36,9 @@ internal sealed class SenderControl(JsonChannel channel, DevicePath path) : IAsy
     public ValueTask DisposeAsync() => new(Channel.CloseQuietlyAsync());
 }
 
+/// <summary>Daha hızlı bir yol geldi: deneme bilerek biter, gönderim kaldığı yerden o yolla sürer.</summary>
+internal sealed class BetterPathException : IOException;
+
 /// <summary>Kabul edilmiş gönderim: yolları açar, parçaları dağıtır, alıcının mesajlarını izler. Tek kullanımlıktır.</summary>
 internal sealed class SendSession : IAsyncDisposable
 {
@@ -44,6 +47,7 @@ internal sealed class SendSession : IAsyncDisposable
     private readonly TransferTimings _timings;
     private readonly SenderControl _control;
     private readonly DeviceInfo _target;
+    private readonly Func<DeviceInfo> _latest;
     private readonly string _peerFingerprint;
     private readonly bool _peerIsMultiPath;
     private readonly AcceptMessage _accept;
@@ -67,12 +71,13 @@ internal sealed class SendSession : IAsyncDisposable
     /// <summary>Alıcının son mesajı ve diske son yazdığını bildirdiği an.</summary>
     private long _lastControlAt = Stopwatch.GetTimestamp(), _lastStoredAt = Stopwatch.GetTimestamp();
 
+    /// <param name="latest">Cihazın keşifteki güncel hali; yolları aktarım sürerken değişebilir.</param>
     public SendSession(PeerConnector connector, LinkMonitor links, TransferTimings timings, SenderControl control,
-        DeviceInfo target, string peerFingerprint, bool peerIsMultiPath, AcceptMessage accept, ScannedTree tree,
+        DeviceInfo target, Func<DeviceInfo> latest, string peerFingerprint, bool peerIsMultiPath, AcceptMessage accept, ScannedTree tree,
         TransferHandle handle, CancellationToken ct)
     {
         (_connector, _links, _timings, _control) = (connector, links, timings, control);
-        (_target, _peerFingerprint, _peerIsMultiPath, _accept) = (target, peerFingerprint, peerIsMultiPath, accept);
+        (_target, _latest, _peerFingerprint, _peerIsMultiPath, _accept) = (target, latest, peerFingerprint, peerIsMultiPath, accept);
         (_tree, _handle, _ct) = (tree, handle, ct);
         _work = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _streamCount = Math.Clamp(accept.StreamCount, 1, 8);
@@ -105,7 +110,7 @@ internal sealed class SendSession : IAsyncDisposable
                 Exception fault = await _firstFault.Task.ConfigureAwait(false);
                 // Ağ hatasında asıl neden (alıcı iptal etti, diski doldu, transfer bitti) kontrol
                 // kanalından gelir: kopma sayıp yeniden bağlanmadan önce kısa süre onu bekle.
-                reasonDeadline ??= Task.Delay(fault is IOException and not PathLostException ? _timings.ReasonGrace : TimeSpan.Zero, _ct);
+                reasonDeadline ??= Task.Delay(fault is IOException and not (PathLostException or BetterPathException) ? _timings.ReasonGrace : TimeSpan.Zero, _ct);
                 await Task.WhenAny(next, reasonDeadline).ConfigureAwait(false);
                 if (fault is not IOException || !next.IsCompleted)
                     ExceptionDispatchInfo.Throw(fault);
@@ -252,6 +257,7 @@ internal sealed class SendSession : IAsyncDisposable
             }));
         }
         _workers.Add(Task.Run(WatchLanesAsync));
+        _workers.Add(Task.Run(WatchBetterPathAsync));
     }
 
     private async Task StopWorkersAsync()
@@ -337,6 +343,57 @@ internal sealed class SendSession : IAsyncDisposable
                     DropLane(lane, PathLost(lane));
             }
         }
+    }
+
+    /// <summary>
+    /// Çekilen kablo geri takılınca aktarım yavaş yolda kalmasın. Yollar oturumun başında seçildiği için
+    /// deneme bitirilir; yenisi en iyi yoldan bağlanır ve alıcıdaki parçaları atlar.
+    /// </summary>
+    private async Task WatchBetterPathAsync()
+    {
+        TimeSpan longestWait = TimeSpan.FromSeconds(30);
+        (string, string)? candidate = null;
+        long since = 0;
+        TimeSpan wait = _timings.PathSettle;
+        while (true)
+        {
+            try { await Task.Delay(_timings.Tick, _work.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+
+            if (FindBetterPath() is not { } better) { candidate = null; continue; }
+            if (candidate != Key(better))
+            {
+                (candidate, since, wait) = (Key(better), Stopwatch.GetTimestamp(), _timings.PathSettle);
+                continue;
+            }
+            if (Stopwatch.GetElapsedTime(since) < wait) continue;
+
+            bool reachable;
+            try { reachable = await _connector.CanReachAsync(_target, better, _peerFingerprint, _work.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+            // Bağlanırken aktarımın sonuna gelinmiş olabilir.
+            if (reachable && FindBetterPath() is not null)
+            {
+                _firstFault.TrySetResult(new BetterPathException());
+                return;
+            }
+            // Kablo yeni takıldıysa karşı uç birazdan hazır olur; kapalı yol ise giderek seyrek sınanır.
+            (since, wait) = (Stopwatch.GetTimestamp(), wait * 2 < longestWait ? wait * 2 : longestWait);
+        }
+    }
+
+    private static (string, string) Key(DevicePath path) => (path.Local.InterfaceId, path.RemoteAddress);
+
+    /// <summary>Kullanılmayan ve kullanılanların en az iki katı hızlı yol. Eşik, Wi-Fi hızının oynamasıyla yol değiştirmeyi önler.</summary>
+    private DevicePath? FindBetterPath()
+    {
+        List<SendLane> live = LiveLanes();
+        if (live.Count == 0 || _latest().Paths is not { Count: > 0 } paths) return null;
+        DevicePath best = PathSelector.Rank(paths)[0];
+        if (best.Local.Kind == LinkKind.Virtual || live.Any(l => Key(l.Info.Path) == Key(best)) ||
+            PathSelector.Speed(best) < 2 * live.Max(l => PathSelector.Speed(l.Info.Path))) return null;
+        double secondsLeft = (_tree.TotalBytes - _handle.BytesTransferred) / Math.Max(1, live.Sum(l => l.Rate));
+        return secondsLeft > _timings.WorthMoving.TotalSeconds ? best : null;
     }
 
     private List<SendLane> LiveLanes() => _lanes.Select(l => l.Lane).Where(l => l.Info.IsUp).ToList();

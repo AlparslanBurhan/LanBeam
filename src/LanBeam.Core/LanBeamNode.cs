@@ -105,9 +105,12 @@ public sealed class LanBeamNode : IDisposable
         // Aynı içerik aynı cihaza zaten gidiyorsa ikinci kopya açma: iki gönderim alıcıda
         // birbirinin oturumunu kapatıp durur.
         TransferHandle handle;
+        bool askAgain;
         lock (_sends)
         {
-            _sends.RemoveAll(x => x.Handle.IsFinished);
+            // İptal edilenler aynı içerik yeniden gönderilene kadar hatırlanır.
+            _sends.RemoveAll(x => x.Handle.IsFinished && x.Handle.State != TransferState.Cancelled);
+            askAgain = _sends.RemoveAll(x => x.Handle.IsFinished && x.DeviceId == target.DeviceId && x.Paths.SequenceEqual(paths)) > 0;
             foreach ((TransferHandle active, string deviceId, string[] activePaths) in _sends)
                 if (deviceId == target.DeviceId && activePaths.SequenceEqual(paths))
                     return active;
@@ -140,7 +143,7 @@ public sealed class LanBeamNode : IDisposable
             }
 
             DeviceInfo Current() => Discovery.Devices.FirstOrDefault(d => d.DeviceId == target.DeviceId) ?? target;
-            await _sender.RunAsync(Current, tree, interaction, handle).ConfigureAwait(false);
+            await _sender.RunAsync(Current, tree, interaction, handle, askAgain).ConfigureAwait(false);
         });
 
         return handle;

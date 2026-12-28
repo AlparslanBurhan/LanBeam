@@ -20,7 +20,7 @@ Sıralamada önce USB4 gelir, sonra hat hızına göre diğerleri, en sonda sana
 | En hızlısı | Yalnız bir yol kullanır. |
 | Hepsi birden | Dosyaları ayrı yolların hepsine paylaştırır. |
 
-Bağlantılar seçilen arayüze sabitlenir, trafik başka arayüze kaymaz. Başka bir yol da kullanılırken biri koparsa yarım parçalar kalan yola geçer. Kullanılan tek yol koptuysa gönderen, ulaşabildiği sıradaki yoldan yeniden bağlanıp sürdürür. Geri gelen yol bir sonraki aktarımdan itibaren kullanılır.
+Bağlantılar seçilen arayüze sabitlenir, trafik başka arayüze kaymaz. Başka bir yol da kullanılırken biri koparsa yarım parçalar kalan yola geçer. Kullanılan tek yol koptuysa gönderen, ulaşabildiği sıradaki yoldan yeniden bağlanıp sürdürür. En az iki kat hızlı bir yol geri gelirse (yeniden takılan kablo) gönderen önce oradan bağlanabildiğini sınar, sonra aktarımı kaldığı yerden o yola taşır. Bitmesine 10 saniyeden az kalan aktarım yol değiştirmez.
 
 Alıcı 0.4.x ise tek yol kullanılır.
 
@@ -33,6 +33,6 @@ Alıcı 0.4.x ise tek yol kullanılır.
 
 ## Duraklatma ve devam
 
-Alıcı, her gönderen ve içerik için biten parçaların kaydını tutar. Aynı içerik duraklatma ya da kopmadan sonra yeniden gelince sormadan aynı klasörde sürer. Yarım kalan dosya bu arada diskte değiştiyse parçaları atlanmadan önce yeniden doğrulanır.
+Alıcı, her gönderen ve içerik için biten parçaların kaydını tutar. Aynı içerik duraklatma ya da kopmadan sonra yeniden gelince sormadan aynı klasörde sürer. Gönderen aktarımı iptal ettiyse alıcıya yeniden sorulur. Yarım kalan dosya bu arada diskte değiştiyse parçaları atlanmadan önce yeniden doğrulanır.
 
 Aktarımı alıcı iptal ettiyse yeniden gönderildiğinde önce sorulur.

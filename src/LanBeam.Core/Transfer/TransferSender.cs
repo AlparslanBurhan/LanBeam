@@ -41,9 +41,10 @@ public sealed class TransferSender
     /// bağlanır; alıcı tamamlanan parçaları bildirdiği için kalan kısımdan devam edilir. Duraklatma
     /// da aynı yolu kullanır: bağlantılar kapanır, Resume() ile yeni bağlantı kurulur.
     /// </summary>
+    /// <param name="askAgain">Kullanıcı aynı gönderimi daha önce iptal etti; alıcı ilk teklifte yeniden sorsun.</param>
     /// <param name="target">Her denemede güncel adres (DHCP ile IP değişmiş olabilir).</param>
     public async Task RunAsync(Func<DeviceInfo> target, ScannedTree tree, ISendInteraction interaction,
-        TransferHandle handle)
+        TransferHandle handle, bool askAgain = false)
     {
         bool everAccepted = false;
         int failures = 0;
@@ -56,7 +57,7 @@ public sealed class TransferSender
             {
                 if (everAccepted)
                     SourceReader.EnsureUnchanged(tree);
-                await AttemptAsync(target(), tree, interaction, handle, attempt, () => everAccepted = true)
+                await AttemptAsync(target, tree, interaction, handle, askAgain && !everAccepted, attempt, () => everAccepted = true)
                     .ConfigureAwait(false);
                 return;
             }
@@ -64,6 +65,10 @@ public sealed class TransferSender
             {
                 handle.SetState(TransferState.Cancelled, new(TransferFailureCode.Cancelled));
                 return;
+            }
+            catch (BetterPathException) when (!attempt.IsCancellationRequested)
+            {
+                failures = 0; // kopma değil: beklemeden daha hızlı yoldan sür
             }
             catch (Exception ex) when (attempt.IsCancellationRequested || ex is SourceReadException ||
                                        (everAccepted && IsTransient(ex)))
@@ -102,9 +107,10 @@ public sealed class TransferSender
     private static bool IsTransient(Exception ex) =>
         ex is IOException or SocketException or TimeoutException or AuthenticationException;
 
-    private async Task AttemptAsync(DeviceInfo target, ScannedTree tree, ISendInteraction interaction,
-        TransferHandle handle, CancellationToken ct, Action onAccepted)
+    private async Task AttemptAsync(Func<DeviceInfo> latest, ScannedTree tree, ISendInteraction interaction,
+        TransferHandle handle, bool askAgain, CancellationToken ct, Action onAccepted)
     {
+        DeviceInfo target = latest();
         SenderControl? control = null;
         SendSession? session = null;
         try
@@ -117,14 +123,14 @@ public sealed class TransferSender
 
             HelloAckMessage peer = await GreetAsync(channel, target, connection.PeerFingerprint, interaction, handle, ct)
                 .ConfigureAwait(false);
-            if (await OfferAsync(channel, tree, handle, ct).ConfigureAwait(false) is not { } accept) return;
+            if (await OfferAsync(channel, tree, handle, askAgain, ct).ConfigureAwait(false) is not { } accept) return;
             onAccepted();
 
-            session = new SendSession(_connector, _links, _timings, control, target, connection.PeerFingerprint,
+            session = new SendSession(_connector, _links, _timings, control, target, latest, connection.PeerFingerprint,
                 peer.MultiPath, accept, tree, handle, ct);
             await session.RunAsync(deadPaths, _pathMode()).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ct.IsCancellationRequested || ex is SourceReadException)
+        catch (Exception ex) when (ct.IsCancellationRequested || ex is SourceReadException or BetterPathException)
         {
             // Veri akışları kapanmadan önce: alıcı kopmayı görmeden nedeni öğrensin.
             if (control is not null)
@@ -177,7 +183,8 @@ public sealed class TransferSender
     }
 
     /// <returns>null: alıcı reddetti.</returns>
-    private static async Task<AcceptMessage?> OfferAsync(JsonChannel channel, ScannedTree tree, TransferHandle handle, CancellationToken ct)
+    private static async Task<AcceptMessage?> OfferAsync(JsonChannel channel, ScannedTree tree, TransferHandle handle,
+        bool askAgain, CancellationToken ct)
     {
         // Yarım kalan çok dosyalı transferde Accept'teki devam listesi 2 MB'ı aşabilir; karşı
         // taraf artık güvenilir.
@@ -190,7 +197,8 @@ public sealed class TransferSender
             TotalBytes: tree.TotalBytes,
             FileCount: tree.Files.Count,
             Files: tree.Files,
-            EmptyDirectories: tree.EmptyDirectories), ct).ConfigureAwait(false);
+            EmptyDirectories: tree.EmptyDirectories,
+            AskAgain: askAgain), ct).ConfigureAwait(false);
 
         ReceivedMessage decision = await ReceiveAsync(channel, ct, MessageTypes.Accept, MessageTypes.Reject).ConfigureAwait(false);
         if (decision.Type == MessageTypes.Accept) return decision.As<AcceptMessage>();

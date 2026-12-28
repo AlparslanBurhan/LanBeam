@@ -56,13 +56,18 @@ public sealed record HelloAckMessage(string DeviceId, string DeviceName, bool Tr
 public sealed record FileEntry(int Id, string RelativePath, long Size, long Modified = 0);
 
 /// <summary>Gönderilecek içeriğin tam metadata'sı.</summary>
+/// <param name="AskAgain">
+/// Kullanıcı bu içeriğin önceki gönderimini iptal etmişti (0.5.3+): alıcı kopan aktarımın devamı saymasın,
+/// yeniden sorsun. Bağlantı kapalıyken yapılan iptali alıcı başka türlü öğrenemez. Eski sürüm alanı yok sayar.
+/// </param>
 public sealed record TransferOffer(
     string TransferId,
     string DisplayName,
     long TotalBytes,
     int FileCount,
     List<FileEntry> Files,
-    List<string> EmptyDirectories);
+    List<string> EmptyDirectories,
+    bool AskAgain = false);
 
 public sealed record AcceptMessage(
     string SessionId,
