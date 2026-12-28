@@ -1,169 +1,95 @@
-# LanBeam
+<p align="center"><picture>
+<source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="docs/assets/hero-phone-day.svg">
+<source media="(max-width: 600px)" srcset="docs/assets/hero-phone-dusk.svg">
+<source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-day.svg">
+<img src="docs/assets/hero-dusk.svg" width="100%" alt="LanBeam. Two lighthouses face each other across the water, joined by a beam of light.">
+</picture></p>
 
-**Fast, encrypted file transfer over your local network — for Windows and macOS.**
-Like Steam's "transfer over local network", but for **any file or folder**. Devices discover
-each other automatically; files move over an encrypted connection at gigabit speed (~110+ MB/s).
-**Windows ↔ macOS transfers work out of the box** (shared protocol engine).
+<p align="center"><b>Send files straight from one computer to another, over the network you already have or a USB4 cable between the two. Windows and macOS.</b></p>
 
-*English below · [Türkçe için tıklayın](#türkçe)*
+<p align="center"><a href="https://github.com/AlparslanBurhan/LanBeam/releases/latest">Download</a> &nbsp;·&nbsp; <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#not-connecting">Not connecting?</a> &nbsp;·&nbsp; <a href="README.tr.md">Türkçe</a></p>
 
----
+<p align="center"><a href="docs/assets/demo-en.webp"><picture>
+<source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-still-en.webp">
+<source media="(max-width: 600px)" srcset="docs/assets/demo-phone-en.webp">
+<img src="docs/assets/demo-en.webp" width="100%" alt="LanBeam looks for a device, finds one over a USB4 cable and starts sending. The cable is unplugged and the transfer finishes over Ethernet.">
+</picture></a></p>
 
-## Features
+<p align="center"><sub>The app in demo mode: search, found, send, cable pulled, finished over Ethernet. Names and speeds are sample data, not a measurement.</sub></p>
 
-- **Automatic discovery** — devices running LanBeam on the same network find each other via UDP multicast.
-- **Maximum speed** — files are split into 16 MB chunks and sent over **4 parallel TLS streams**
-  (1–8, configurable). A single stream already saturates wired gigabit; parallel streams help on
-  Wi-Fi and 2.5G+.
-- **End-to-end encryption** — all traffic is inside TLS 1.2/1.3. Hardware-accelerated AES means
-  encryption costs no speed.
-- **PIN pairing (MITM protection)** — on the first transfer the receiver shows a 6-digit code that
-  the sender enters. A man-in-the-middle can't pass the check without the PIN. Paired devices are
-  remembered and verified by certificate pinning afterwards.
-- **Accept / reject + destination** — the receiver sees who wants to send what (name, size, file
-  count) and chooses where to save.
-- **Pause / resume** — pause a send and continue later from where it stopped. If the connection
-  drops (Wi-Fi blip, the other device sleeps), the sender reconnects on its own; the receiver
-  continues into the same folder without asking again. Completed chunks are re-verified on disk
-  with xxHash3 before being skipped.
-- **Stays awake while transferring** — idle system and display sleep are blocked during an active
-  transfer (closing a laptop lid still sleeps it; that is an OS decision).
-- **No silent overwrites** — if the destination already has a file/folder with the same name, the
-  new one is saved as "name (2)".
-- **Integrity** — every chunk is verified; corrupted chunks are re-requested automatically.
-- **Right-click menu** (Windows) — right-click a file/folder → "Send with LanBeam".
-- **Runs in the tray** — keeps receiving in the background after the window is closed.
-- **Drag & drop**, **custom avatars**, **English / Turkish UI**.
+Open LanBeam on both computers and they find each other. Drop a file or a folder, accept it on the other side, and it goes there directly: no account, no cloud, no server in between.
+
+## It picks the path
+
+<img src="docs/assets/link-usb4.svg" width="132" align="absmiddle" alt="">&nbsp;&nbsp; **USB4 or Thunderbolt cable** between the two computers. Used first when it is there.
+
+<img src="docs/assets/link-ethernet.svg" width="132" align="absmiddle" alt="">&nbsp;&nbsp; **Ethernet**, through your router or switch.
+
+<img src="docs/assets/link-wifi.svg" width="132" align="absmiddle" alt="">&nbsp;&nbsp; **Wi-Fi**, when both are on the same network.
+
+<img src="docs/assets/link-lost.svg" width="132" align="absmiddle" alt="">&nbsp;&nbsp; **A path is lost.** The transfer carries on over the one that is left, from where it was.
+
+LanBeam uses the fastest path and adds a second one when it brings meaningful speed. You can also hold it to the fastest path, or use them all at once. Using several paths together needs 0.5.0 on both computers. If only one path was in use when it dropped, expect a few seconds of reconnecting.
+
+<!-- OLCUM -->
+
+## Every computer in view
+
+The selected computer stands across the water; others nearby are smaller lighthouses on the hills. The first transfer asks for a six-digit code, and after that the two computers know each other. The receiving side sees who is sending, what and how much, and chooses where it goes.
+
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/assets/nearby-day-en.webp"><img src="docs/assets/nearby-dusk-en.webp" width="408" alt="The selected computer, Studio, with Laptop and Living room as small lighthouses on the hills behind it"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/assets/list-day-en.webp"><img src="docs/assets/list-dusk-en.webp" width="408" alt="Device list: nearby computers with their connection and pairing state, and a paired computer that is not in view"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/assets/code-day-en.webp"><img src="docs/assets/code-dusk-en.webp" width="408" alt="Pairing window showing a six-digit code"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/assets/offer-day-en.webp"><img src="docs/assets/offer-dusk-en.webp" width="408" alt="Incoming transfer: sender, name, size, file count and destination folder, with Reject and Accept"></picture></p>
+
+- **Pause and resume.** A dropped connection reconnects on its own and continues in the same folder.
+- **Checked on arrival.** Every chunk is verified, and a damaged one is sent again.
+- **Nothing overwritten.** If the name is taken, the new copy becomes "name (2)".
+- **Stays awake** while a transfer runs, and keeps receiving from the tray or menu bar.
+- **Encrypted** with TLS between the two computers. [How security works](docs/security.md)
 
 ## Install
 
-**Windows** — download `LanBeam.App.exe` from the [Releases](../../releases), run it, then go to
-**Settings → System → "Install to a fixed location + desktop shortcut"**. This copies the app under
-`%LOCALAPPDATA%\LanBeam`, creates a desktop shortcut, and points the right-click menu / auto-start
-there — so you can delete the downloaded copy and everything keeps working. Requires Windows 10/11
-(x64); no .NET installation needed — the exe is self-contained.
+**Windows 10 / 11 (x64).** Download `LanBeam.App.exe` from [Releases](https://github.com/AlparslanBurhan/LanBeam/releases/latest) and run it. There is no installer and no .NET to set up. Allow the firewall rule when asked, otherwise the computer can send but may not receive. To keep the app, choose **Settings → Install to a fixed location with a desktop shortcut**; the right-click menu is on the same page.
 
-**macOS** — download the `.dmg` for your Mac from the [Releases](../../releases)
-(`LanBeam-apple-silicon.dmg` for M-series, `LanBeam-intel.dmg` for Intel), open it and drag
-**LanBeam** to Applications. The build is ad-hoc signed, so on first launch macOS blocks it: open
-**System Settings → Privacy & Security** and click **Open Anyway** for LanBeam (or right-click the app
-→ **Open**). It opens normally from then on — no Terminal needed. Requires macOS 11+.
+**macOS 12 or later.** Download `LanBeam-apple-silicon.dmg` (M series) or `LanBeam-intel.dmg` from [Releases](https://github.com/AlparslanBurhan/LanBeam/releases/latest) and drag LanBeam to Applications. The app is not notarized by Apple, so the first launch is blocked. Try to open it once, then go to **System Settings → Privacy & Security**, choose **Open Anyway** and confirm. Allow local network access when macOS asks. Microsoft supports .NET 10, which LanBeam is built on, only on macOS 15 and later.
 
-## Usage
+**Then:** open LanBeam on both computers, drop your files on the window, and enter the code the other screen shows. The code is asked once.
 
-1. Open LanBeam on **both** computers (same network).
-2. Approve the Windows Firewall prompt on first run (needed to receive files).
-3. On the Devices tab, when the other PC appears, click **Send Files / Folder** (or drag files
-   onto its card).
-4. First time only: enter the 6-digit code shown on the receiver into the sender (one-time pairing).
-5. The receiver accepts and picks a folder. Speed and time remaining show on the Transfers tab.
+**Coming from 0.4.x?** Computers that are already paired keep working with each other. Pairing a new one needs 0.5.0 on both.
 
-## Build from source
+## Not connecting?
 
-```bash
-dotnet build                 # build everything
-dotnet run --project src/LanBeam.App
+**Connections → Troubleshoot** checks the computer, says what is wrong and, where it can, offers the fix.
 
-# Single-file release build (no .NET required to run) -> publish/LanBeam.App.exe:
-dotnet publish src/LanBeam.App -p:PublishProfile=win-x64
-```
+- **USB 3 cable.** A plain USB 3 cable cannot link two computers, because each one expects to be the host. You need a USB4 or Thunderbolt port on both and a cable made for it. Without one, use the same network, or a USB-Ethernet adapter.
+- **Cable plugged in while the Mac was locked.** macOS keeps it off, and unlocking later is not enough. Unlock the Mac, unplug the cable, plug it back in, and choose Allow if it asks.
+- **Windows can send but not receive.** The firewall rule is missing, or Windows treats the network as Public. A USB4 cable can count as Public too. Troubleshoot can fix both.
+- **The Mac sees nobody.** Allow LanBeam under **Privacy & Security → Local Network**.
+- **Same Wi-Fi, still nothing.** Guest networks often keep devices apart, and a VPN can too.
 
-Requires the **.NET 8 SDK**.
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/assets/check-day-en.webp"><img src="docs/assets/check-dusk-en.webp" width="680" alt="Troubleshoot results: Windows treats Ethernet as a Public network, with a Set network to Private button; the cable is connected but LanBeam is not seen on the other side"></picture></p>
 
-### macOS build
-The macOS app is an [Avalonia](https://avaloniaui.net) UI that reuses the same `LanBeam.Core`
-engine, so it interoperates with the Windows app. Build it on a Mac:
-```bash
-cd src/LanBeam.Avalonia/macos && ./build-macos.sh   # → bin/macos/LanBeam.app
-```
-See [src/LanBeam.Avalonia/macos/README-macos.md](src/LanBeam.Avalonia/macos/README-macos.md).
+## More
 
-## Architecture
+- [How it works](docs/how-it-works.md): discovery, paths, chunks, resume
+- [Security](docs/security.md): identity, pairing, limits
+- [Building on macOS](src/LanBeam.Avalonia/macos/README-macos.md)
 
-```
-src/LanBeam.Core       UI-less core: discovery, security, protocol, transfer engine (net8.0)
-src/LanBeam.App        Windows UI — WPF (WPF-UI / Fluent, tray, Explorer integration, i18n)
-src/LanBeam.Avalonia   macOS/Linux/Windows UI — Avalonia (reuses Core), TR/EN
-```
+<details><summary>Build from source</summary>
 
-| Layer | How it works |
-|---|---|
-| Discovery | UDP multicast `239.255.42.99:45654` — announce every 5 s + unicast reply, drop after 15 s |
-| Identity | Per-device persistent self-signed ECDSA P-256 cert (encrypted via DPAPI on Windows, file mode 600 on macOS); identity = SHA-256 fingerprint |
-| Pairing | 6-digit PIN + HMAC-SHA256 mutual proof over fingerprints + nonces, 3-attempt limit |
-| Control channel | TLS over TCP 45655 with length-prefixed JSON (offer, accept/reject, progress, cancel) |
-| Data channels | N parallel TLS connections; 16 MB chunks from one work queue; xxHash3 integrity; `RandomAccess.Write` to offset |
-| Resume | per (sender, content) record in the app data folder: destination, renames, completed chunk hashes; chunks re-verified on disk before skipping |
-
-## Security
-
-LanBeam has been through an independent security review; all findings were fixed. Highlights:
-tiered frame limits against pre-auth memory DoS, connection caps + timeouts, disk-space checks,
-avatar exposure limited to paired devices, and resume integrity re-verification.
-
-Suitable for trusted home/office LANs. As with any peer-to-peer app, use it on networks you trust.
-
-## Roadmap / not yet
-
-- Windows 11 top-level right-click menu (MSIX + IExplorerCommand)
-- Linux packages (the Avalonia UI already runs there)
-- Optional LZ4 compression
-
----
-
-## Türkçe
-
-**LAN üzerinde hızlı ve şifreli dosya transferi — Windows ve macOS için.**
-Steam'in "yerel ağ üzerinden aktarım" özelliği gibi, ama **her tür dosya ve klasör** için. İki cihaz
-birbirini otomatik bulur; dosyalar şifreli bağlantı üzerinden gigabit hızında (~110+ MB/s) aktarılır.
-**Windows ↔ macOS transferi doğrudan çalışır** (ortak protokol motoru).
-
-### Özellikler
-
-- **Otomatik keşif** — aynı ağdaki LanBeam açık cihazlar birbirini UDP multicast ile bulur.
-- **Maksimum hız** — dosyalar 16 MB parçalara bölünüp **4 paralel TLS akışı** üzerinden gönderilir
-  (1–8 ayarlanabilir). Kablolu gigabit'i tek akış bile doyurur; paralel akışlar Wi-Fi ve 2.5G+'da kazandırır.
-- **Uçtan uca şifreleme** — tüm trafik TLS 1.2/1.3 içinde; donanım hızlandırmalı AES sayesinde hız kaybı yok.
-- **PIN eşleştirme (MITM koruması)** — ilk transferde alıcının ekranındaki 6 haneli kodu gönderen girer;
-  eşleşen cihazlar sertifika sabitleme ile hatırlanır.
-- **Kabul/ret + konum seçimi**, **xxHash3 bütünlük doğrulaması**.
-- **Duraklat / devam et** — gönderim duraklatılıp kaldığı yerden sürdürülebilir. Bağlantı koparsa
-  (Wi-Fi kesintisi, karşı cihaz uyudu) gönderen kendiliğinden yeniden bağlanır; alıcı tekrar sormadan
-  aynı klasöre devam eder.
-- **Transfer sürerken uyku engeli** — aktif transferde sistem ve ekran boşta uykuya geçmez
-  (dizüstünün kapağını kapatmak yine uyutur; bu işletim sistemi kararıdır).
-- **Sessiz üzerine yazma yok** — hedefte aynı adlı dosya/klasör varsa yenisi "ad (2)" olarak kaydedilir.
-- **Sağ tık menüsü (Windows)**, **tray'de arka planda çalışma**, **sürükle-bırak**, **avatarlar**, **Türkçe/İngilizce arayüz**.
-
-### Kurulum
-
-**Windows** — [Releases](../../releases) bölümünden `LanBeam.App.exe`'yi indirip çalıştırın, sonra
-**Ayarlar → Sistem → "Sabit konuma kur + masaüstü kısayolu"** deyin. Bu, uygulamayı
-`%LOCALAPPDATA%\LanBeam` altına kopyalar, masaüstü kısayolu oluşturur ve sağ tık menüsü / otomatik
-başlatmayı oraya yönlendirir — indirdiğiniz kopyayı silebilirsiniz. (Windows 10/11 x64; .NET kurulumu gerekmez.)
-
-**macOS** — [Releases](../../releases)'ten Mac'inize uygun `.dmg`'yi indirin
-(`LanBeam-apple-silicon.dmg` M-serisi, `LanBeam-intel.dmg` Intel için), açıp **LanBeam**'i
-Applications'a sürükleyin. Uygulama ad-hoc imzalı olduğundan ilk açılışta macOS engeller:
-**Sistem Ayarları → Gizlilik ve Güvenlik**'e gidip LanBeam için **Yine de Aç** deyin (veya uygulamaya
-sağ tık → **Aç**). Sonrasında normal açılır — Terminal'e gerek yok. macOS 11+ gerekir.
-
-### Kullanım
-
-1. Uygulamayı **iki bilgisayarda da** açın (aynı ağda).
-2. İlk çalıştırmada güvenlik duvarı iznini onaylayın.
-3. Cihazlar sekmesinde karşı PC göründüğünde **Dosya Gönder / Klasör** deyin (ya da sürükleyin).
-4. İlk seferde alıcı ekranındaki 6 haneli kodu gönderende girin (tek seferlik eşleştirme).
-5. Alıcı kabul edip klasör seçer; hız ve kalan süre Transferler sekmesinde görünür.
-
-### Geliştirme
+Needs the .NET 10 SDK.
 
 ```bash
-dotnet build      # tümünü derle
-dotnet publish src/LanBeam.App -p:PublishProfile=win-x64   # tek dosya exe
+dotnet run --project src/LanBeam.Avalonia              # run
+dotnet run --project src/LanBeam.Avalonia -- --demo    # sample devices, no network
+dotnet publish src/LanBeam.Avalonia -p:PublishProfile=win-x64   # publish/LanBeam.App.exe
 ```
-**.NET 8 SDK** gerekir. Mimari ve güvenlik ayrıntıları için yukarıdaki İngilizce bölüme bakın.
 
----
+`src/LanBeam.Core` is the engine, `src/LanBeam.Avalonia` the interface for both systems.
 
-*Built with .NET 8 — WPF on Windows, Avalonia on macOS. 🤖 Developed with the help of [Claude Code](https://claude.com/claude-code).*
+</details>
+
+## License
+
+[MIT](LICENSE). Third-party components and their licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
