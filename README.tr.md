@@ -65,6 +65,7 @@ Seçili bilgisayar karşı kıyıda durur; yakındaki diğerleri tepelerde küç
 - **USB 3 kablosu.** Düz USB 3 kablosu iki bilgisayarı birbirine bağlamaz, çünkü ikisi de yöneten uç olmak ister. İki bilgisayarda da USB4 ya da Thunderbolt girişi ve buna uygun kablo gerekir. Yoksa aynı ağı ya da USB-Ethernet adaptörünü kullanın.
 - **Kablo Mac kilitliyken takıldı.** macOS kabloyu kapalı tutar, kilidi sonradan açmak yetmez. Mac'in kilidini açın, kabloyu çıkarıp yeniden takın, sorarsa izin verin.
 - **Windows gönderiyor ama alamıyor.** Güvenlik duvarı kuralı eksiktir ya da Windows ağı «Genel» sayıyordur. Sorun gider ikisini de düzeltebilir. Kuralı 0.5.1'den önce eklediyseniz USB4 kablosunu da kapsaması için bir kez yenileyin: **Ayarlar → Güvenlik duvarı kuralını onar**.
+- **Kablo Mac'e yaklaşık 18 saniyede bağlanıyor.** macOS önce bir adres verilmesini bekler. Mac'teki Sorun gider sabit bir adres ayarlayabilir.
 - **Mac kimseyi görmüyor.** **Gizlilik ve Güvenlik → Yerel Ağ** listesinde LanBeam'e izin verin.
 - **Aynı Wi-Fi, yine de görünmüyor.** Misafir ağları cihazları çoğu zaman birbirinden ayırır; VPN de aynısını yapabilir.
 

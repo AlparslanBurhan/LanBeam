@@ -10,8 +10,8 @@ namespace LanBeam.Core.Transfer;
 internal sealed class WriteWatch
 {
     private static readonly TimeSpan Slow = TimeSpan.FromSeconds(1);
-    /// <summary>Yazmalar art arda takılırken gösterge yanıp sönmesin.</summary>
-    private static readonly TimeSpan Hold = TimeSpan.FromSeconds(2);
+    /// <summary>Dolan SSD birkaç saniyeliğine toparlanıp yeniden takılır; gösterge o aralarda gidip gelmesin.</summary>
+    private static readonly TimeSpan Hold = TimeSpan.FromSeconds(5);
 
     private readonly ConcurrentDictionary<long, long> _started = [];
     private long _nextId;

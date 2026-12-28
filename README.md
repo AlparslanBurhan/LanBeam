@@ -65,6 +65,7 @@ The selected computer stands across the water; others nearby are smaller lightho
 - **USB 3 cable.** A plain USB 3 cable cannot link two computers, because each one expects to be the host. You need a USB4 or Thunderbolt port on both and a cable made for it. Without one, use the same network, or a USB-Ethernet adapter.
 - **Cable plugged in while the Mac was locked.** macOS keeps it off, and unlocking later is not enough. Unlock the Mac, unplug the cable, plug it back in, and choose Allow if it asks.
 - **Windows can send but not receive.** The firewall rule is missing, or Windows treats the network as Public. Troubleshoot can fix both. If you added the rule before 0.5.1, renew it once so it also covers a USB4 cable: **Settings → Repair firewall rule**.
+- **The cable takes about 18 seconds to connect to a Mac.** macOS first waits to be given an address. Troubleshoot on the Mac can set a fixed one.
 - **The Mac sees nobody.** Allow LanBeam under **Privacy & Security → Local Network**.
 - **Same Wi-Fi, still nothing.** Guest networks often keep devices apart, and a VPN can too.
 
