@@ -23,19 +23,21 @@ public static class FirewallHelper
             return false;
         }
 
+        // Yükseltilen programlar tam yoluyla çağrılır: çalışma klasöründeki aynı adlı bir dosya çalışmasın.
+        string netsh = $"\"{Path.Combine(Environment.SystemDirectory, "netsh.exe")}\" advfirewall firewall";
         string script =
-            $"netsh advfirewall firewall delete rule name=\"{RuleName}\" >nul & " +
-            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow " +
-            $"program=\"{exePath}\" protocol=TCP profile=private,domain >nul & " +
-            $"netsh advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow " +
+            $"{netsh} delete rule name=\"{RuleName}\" >nul & " +
+            $"{netsh} add rule name=\"{RuleName}\" dir=in action=allow " +
+            $"program=\"{exePath}\" protocol=TCP profile=private,domain >nul && " +
+            $"{netsh} add rule name=\"{RuleName}\" dir=in action=allow " +
             $"program=\"{exePath}\" protocol=UDP profile=private,domain >nul";
 
         try
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "cmd.exe",
-                Arguments = "/c " + script,
+                FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                Arguments = $"/d /s /c \"{script}\"",
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden,

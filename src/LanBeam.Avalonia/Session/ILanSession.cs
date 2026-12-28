@@ -17,7 +17,6 @@ public interface ITransfer
     string PeerDeviceId { get; }
     string? ContentKey { get; }
     long TotalBytes { get; }
-    int FileCount { get; }
     long BytesTransferred { get; }
     TransferState State { get; }
     TransferFailure? Failure { get; }

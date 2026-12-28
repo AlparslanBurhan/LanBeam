@@ -11,16 +11,21 @@ public partial class SendPickerWindow : DialogWindow
 {
     protected override bool ClosesOnEscape => true;
 
-    private readonly string[] _paths;
+    private string[] _paths = [];
 
     public SendPickerWindow() : this([]) { }
 
     public SendPickerWindow(string[] paths)
     {
         InitializeComponent();
-        _paths = paths;
         DataContext = App.MainVm;
-        PathsText.Text = Loc.Format("Str_ToSendFormat", string.Join(", ", paths.Select(p => Path.GetFileName(p.TrimEnd('\\', '/')))));
+        AddPaths(paths);
+    }
+
+    public void AddPaths(string[] paths)
+    {
+        _paths = [.. _paths.Union(paths)];
+        PathsText.Text = Loc.Format("Str_ToSendFormat", string.Join(", ", _paths.Select(p => Path.GetFileName(p.TrimEnd('\\', '/')))));
     }
 
     private void Send_Click(object? sender, RoutedEventArgs e)

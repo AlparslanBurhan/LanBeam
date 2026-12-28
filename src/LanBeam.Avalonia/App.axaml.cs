@@ -1,4 +1,3 @@
-using System.Net.Sockets;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -19,16 +18,13 @@ public partial class App : Application
 {
     private TrayIcon? _tray;
     private MainWindow? _mainWindow;
+    private SendPickerWindow? _picker;
 
     public static App Instance => (App)Current!;
     public static ILanSession Session { get; private set; } = null!;
     public static LanBeamNode Node => Session.Node;
     public static MainViewModel MainVm { get; private set; } = null!;
     public static string ExePath => Environment.ProcessPath!;
-
-    /// <summary>Bu cihazın avatarı ayarlardan değişti.</summary>
-    public static event Action? AvatarChanged;
-    public static void RaiseAvatarChanged() => AvatarChanged?.Invoke();
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -53,10 +49,14 @@ public partial class App : Application
 
     private async void StartUp(IClassicDesktopStyleApplicationLifetime desktop, LaunchOptions options)
     {
-        Dispatcher.UIThread.UnhandledException += (_, e) =>
+        bool reporting = false;
+        Dispatcher.UIThread.UnhandledException += async (_, e) =>
         {
             e.Handled = true;
-            _ = MessageWindow.ShowAsync("LanBeam", Loc.Format("Str_UnexpectedErrorFormat", e.Exception.Message));
+            if (reporting) return; // yinelenen hata (ör. zamanlayıcıda) pencere yığmasın
+            reporting = true;
+            await MessageWindow.ShowAsync("LanBeam", Loc.Format("Str_UnexpectedErrorFormat", e.Exception.Message));
+            reporting = false;
         };
 
         try
@@ -75,7 +75,17 @@ public partial class App : Application
         }
 
         Session.PairingStarted += prompt => Dispatcher.UIThread.Post(() => new PairingPinWindow(prompt).Show());
-        Session.OfferReceived += offer => Dispatcher.UIThread.Post(() => new IncomingOfferWindow(offer).Show());
+        Session.OfferReceived += offer =>
+        {
+            // Gönderen, pencere daha kurulmadan vazgeçebilir.
+            bool revoked = false;
+            offer.Revoked += () => revoked = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                var window = new IncomingOfferWindow(offer);
+                if (!revoked) window.Show();
+            });
+        };
         desktop.Exit += (_, _) => Session.Dispose();
 
         if (OperatingSystem.IsWindows() && Program.Instance is SingleInstance instance)
@@ -90,10 +100,13 @@ public partial class App : Application
 
         string? portError = null;
         try { Session.Start(); }
-        catch (SocketException ex) { portError = ex.Message; }
+        catch (Exception ex) { portError = ex.Message; } // port dolu ya da ayar dosyasındaki port geçersiz
 
         CreateTray();
         Loc.LanguageChanged += CreateTray;
+        // macOS: pencere gizliyken Dock simgesine basılınca geri gelsin.
+        if (this.TryGetFeature<IActivatableLifetime>() is { } activation)
+            activation.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) ShowMainWindow(); };
 
         // Sağ tık "gönder" ile ya da --tray (otomatik başlatma) ile açıldıysa ana pencere gösterilmez.
         // Port açılamadıysa gösterilir: port Ayarlar'dan değiştirilebilsin.
@@ -147,10 +160,19 @@ public partial class App : Application
         _mainWindow.Activate();
     }
 
-    private static void OpenSendPicker(string[] paths)
+    /// <summary>Explorer çoklu seçimde her dosya için ayrı kopya başlatır: yollar açık olan seçicide birikir.</summary>
+    private void OpenSendPicker(string[] paths)
     {
         string[] existing = [.. paths.Where(p => File.Exists(p) || Directory.Exists(p))];
-        if (existing.Length > 0) new SendPickerWindow(existing).Show();
+        if (existing.Length == 0) return;
+        if (_picker is not null)
+        {
+            _picker.AddPaths(existing);
+            return;
+        }
+        _picker = new SendPickerWindow(existing);
+        _picker.Closed += (_, _) => _picker = null;
+        _picker.Show();
     }
 
     public void ExitApp()

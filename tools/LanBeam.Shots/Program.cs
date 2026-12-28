@@ -7,6 +7,7 @@ using LanBeam.Core.Transfer;
 using LanBeam.Shots;
 using LanBeam.Ui;
 using LanBeam.Ui.Localization;
+using LanBeam.Ui.Services;
 using LanBeam.Ui.Session;
 using LanBeam.Ui.Views;
 
@@ -70,6 +71,9 @@ foreach (string language in new[] { "tr", "en" })
             Page("ayarlar", "devices", 5, t => t.Go(Section.Settings));
             if (small) continue;
             Page("ayarlar-tamami", "devices", 5, t => { t.Go(Section.Settings); t.FitPage(); });
+            // Yalnız sistemde animasyonlar kapalıyken görünen satır.
+            if (SystemMotion.IsReduced)
+                Page("ayarlar-hareketsiz", "devices", 5, t => { t.Go(Section.Settings); t.FollowSystemMotion(); t.FitPage(); });
             Page("sorun-gider", "silent", 8, t => { t.Go(Section.Links); t.Troubleshoot(); t.FitPage(); });
             if (!day) Page("sorun-gider-hepsi", "stress", 5, t => { t.Go(Section.Links); t.Troubleshoot(); t.FitPage(); });
 
@@ -82,6 +86,7 @@ foreach (string language in new[] { "tr", "en" })
             Dialog("pin-kimlik-degisti", () => new PairingPinWindow(DemoSession.SamplePrompt(changed: true)));
             Dialog("pin-gir", () => new PinEntryWindow(language == "en" ? "Living room" : "Salon", 2));
             Dialog("gonder-sec", () => new SendPickerWindow([@"D:\Video\cekim-01.mov", @"D:\Video\cekim-02.mov"]));
+            Dialog("lisanslar", () => new LicensesWindow());
             Dialog("ileti", () => new MessageWindow(Loc.Get("Str_FirewallTitle"), Loc.Get("Str_FirewallPrompt"),
                 Loc.Get("Str_FirewallAdd"), Loc.Get("Str_NotNow")));
         }
@@ -121,7 +126,7 @@ Motion("kayboldu", "lost", 3, [100, 250, 450, 700, 900, 1400]);
 Motion("sondu", "silent", 3, [100, 250, 450, 900, 1800]);
 Motion("degistir", "switch", 3, [150, 350, 550, 800, 1000, 1200, 1300, 1900]);
 Motion("aktarim", "transfer", 3, [100, 300, 500, 700, 1200, 1900, 2100, 2300, 2700, 4000, 7000, 10600, 10800, 11000, 11300, 12000]);
-Motion("kopma", "drop", 4, [50, 150, 300, 1400, 5050, 5200, 5350, 5500, 6000]);
+Motion("kopma", "drop", 4, [50, 150, 300, 1400, 6000]);
 Motion("alma", "receive", 3, [0, 200, 400]);
 Motion("sayfa", "devices", 4, [100, 200, 300, 400, 550, 650], t => t.Go(Section.Links, settle: false));
 Motion("donus", "drop", 2, [600, 700, 800, 900, 1000, 1200], t => { t.Go(Section.Links); t.Go(Section.Send, settle: false); });
@@ -140,6 +145,8 @@ if (args.Length < 2 || args[1] == "denetim")
     Checks.Drop(studio);
     Checks.Keyboard(studio);
     Checks.Selection(studio);
+    Checks.Licenses(studio);
+    Checks.Picker(studio);
 }
 Console.WriteLine($"{(studio.Problems == 0 ? "Tamam" : $"{studio.Problems} SORUN")}: {studio.Folder}");
 return studio.Problems == 0 ? 0 : 1;

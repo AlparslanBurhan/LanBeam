@@ -7,15 +7,10 @@ using LanBeam.Ui.Scene;
 
 namespace LanBeam.Ui.Controls;
 
-/// <summary>Toprağın üstündeki bağlantı renkleri; iki temada da zemin koyu olduğu için akşam paletidir.</summary>
-public static class LinkPalette
-{
-    public static Color ColorOf(LinkKind kind) => ScenePalette.Dusk.LinkColor(kind);
-}
-
 /// <summary>
 /// Satır başındaki küçük hat örneği. Biçim türü renkten bağımsız da anlatır: USB4 kalın ışın, Ethernet düz
-/// çizgi, USB ağ adaptörü çift çizgi, Wi-Fi dalga, diğerleri kesik çizgi.
+/// çizgi, USB ağ adaptörü çift çizgi, Wi-Fi dalga, diğerleri kesik çizgi. Zemin iki temada da koyu toprak
+/// olduğu için renkler hep akşam paletindendir.
 /// </summary>
 public sealed class LaneGlyph : Control
 {
@@ -35,7 +30,7 @@ public sealed class LaneGlyph : Control
 
     public override void Render(DrawingContext g)
     {
-        var brush = new ImmutableSolidColorBrush(LinkPalette.ColorOf(Kind));
+        var brush = new ImmutableSolidColorBrush(ScenePalette.Dusk.LinkColor(Kind));
         void Stroke(double from, double to, double y, double width, IImmutableBrush? color = null, ImmutableDashStyle? dash = null) =>
             g.DrawLine(new ImmutablePen(color ?? brush, width, dash, PenLineCap.Round), new Point(from, y), new Point(to, y));
 

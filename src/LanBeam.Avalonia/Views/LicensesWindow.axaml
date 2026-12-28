@@ -1,0 +1,21 @@
+<v:DialogWindow xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:LanBeam.Ui.Views"
+        x:Class="LanBeam.Ui.Views.LicensesWindow">
+    <DockPanel Margin="28,40,0,0">
+        <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{DynamicResource Str_Licenses}" Margin="0,0,0,14" />
+        <!-- Binlerce satır: yalnız görünenler çizilir. -->
+        <ScrollViewer x:Name="Page" Classes="page" Focusable="True">
+            <ItemsControl x:Name="Lines" Margin="0,0,28,28">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="v:LicenseLine">
+                        <TextBlock Classes="dim" Classes.strong="{Binding IsTitle}" Text="{Binding Text}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</v:DialogWindow>

@@ -57,7 +57,6 @@ public sealed class CoreSession : ILanSession
         public string PeerDeviceId => _handle.PeerDeviceId;
         public string? ContentKey => _handle.ContentKey;
         public long TotalBytes => _handle.TotalBytes;
-        public int FileCount => _handle.FileCount;
         public long BytesTransferred => _handle.BytesTransferred;
         public TransferState State => _handle.State;
         public TransferFailure? Failure => _handle.Failure;

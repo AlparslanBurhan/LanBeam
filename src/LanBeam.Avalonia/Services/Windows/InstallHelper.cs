@@ -38,7 +38,7 @@ public static class InstallHelper
         if (!IsRunningFromInstallDir())
             File.Copy(current, InstalledExePath, overwrite: true);
 
-        CreateDesktopShortcut(InstalledExePath);
+        CreateShortcut(DesktopShortcutPath, InstalledExePath, InstallDir, "LanBeam — LAN dosya transferi");
 
         // Menü/otostart kayıtlıysa sabit konuma yeniden yönlendir.
         if (contextMenuEnabled)
@@ -47,11 +47,6 @@ public static class InstallHelper
             AutoStartHelper.SetEnabled(true, InstalledExePath);
 
         return InstalledExePath;
-    }
-
-    public static void CreateDesktopShortcut(string targetExe)
-    {
-        CreateShortcut(DesktopShortcutPath, targetExe, InstallDir, "LanBeam — LAN dosya transferi");
     }
 
     /// <summary>WScript.Shell COM üzerinden .lnk kısayolu oluşturur (ek bağımlılık gerektirmez).</summary>

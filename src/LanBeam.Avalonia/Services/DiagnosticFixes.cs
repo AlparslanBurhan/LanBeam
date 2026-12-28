@@ -79,7 +79,7 @@ public static class DiagnosticFixes
             if (nic?.GetIPProperties().GetIPv4Properties()?.Index is not { } index) return false;
             using Process? p = Process.Start(new ProcessStartInfo
             {
-                FileName = "powershell.exe",
+                FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
                 Arguments = "-NoProfile -NonInteractive -Command \"$ErrorActionPreference='Stop'; " +
                             $"Set-NetConnectionProfile -InterfaceIndex {index} -NetworkCategory Private\"",
                 UseShellExecute = true,

@@ -125,21 +125,26 @@ public sealed class DemoSession : ILanSession
                 AddStudio();
                 DemoTransfer footage = Footage(240, 0.42);
                 Transfer(footage);
-                At(4, () => footage.Drop(0));
-                At(9, () => footage.Restore(0));
+                At(4, () =>
+                {
+                    footage.Drop(0);
+                    Add(StudioId, T("Stüdyo", "Studio"), 'A', 3, On(Lan, "192.168.1.41"));
+                });
+                // Kablo dönünce süren aktarım tek yolda kalır; USB4 aktarım bitince hazır durumda yeniden görünür.
+                At(9, AddStudio);
                 break;
             case "receive":
                 AddStudio();
-                Transfer(new DemoTransfer(TransferDirection.Receive, T("Proje arşivi", "Project archive"), T("Stüdyo", "Studio"), StudioId, 4810, 240L << 30,
+                Transfer(new DemoTransfer(TransferDirection.Receive, T("Proje arşivi", "Project archive"), T("Stüdyo", "Studio"), StudioId, 240L << 30,
                     [new(On(Usb4, "169.254.10.2"), 1_557L << 20)], 0.4));
                 break;
             case "several":
                 AddAll();
                 DemoTransfer broken = Footage(240, 0.62);
                 broken.Drop(0);
-                Transfer(new DemoTransfer(TransferDirection.Receive, T("Sunum taslağı.key", "Pitch draft.key"), T("Dizüstü", "Laptop"), LaptopId, 1, 412L << 20,
+                Transfer(new DemoTransfer(TransferDirection.Receive, T("Sunum taslağı.key", "Pitch draft.key"), T("Dizüstü", "Laptop"), LaptopId, 412L << 20,
                     [new(On(WiFi, "192.168.1.52"), 78L << 20)], 1));
-                Transfer(new DemoTransfer(TransferDirection.Send, T("Fotoğraflar", "Photos"), T("Dizüstü", "Laptop"), LaptopId, 940, 21L << 30,
+                Transfer(new DemoTransfer(TransferDirection.Send, T("Fotoğraflar", "Photos"), T("Dizüstü", "Laptop"), LaptopId, 21L << 30,
                     [new(On(WiFi, "192.168.1.52"), 78L << 20)], 0.31));
                 Transfer(broken);
                 Pick(StudioId);
@@ -170,7 +175,7 @@ public sealed class DemoSession : ILanSession
                 Add("demo-4", "Toplantı Odası Büyük Ekran", 'E', 1, On(Lan, "192.168.1.61"));
                 Add("demo-5", "Kamera 2", 'F', 2, On(WiFi, "192.168.1.62"));
                 Add("demo-6", "Yedek", '0', 6, On(WiFi, "192.168.1.63"));
-                var many = new DemoTransfer(TransferDirection.Send, "2026-12_cok-uzun-bir-klasor-adi_son-surum_gercekten-son.tar.gz", name, StudioId, 1, 96L << 30,
+                var many = new DemoTransfer(TransferDirection.Send, "2026-12_cok-uzun-bir-klasor-adi_son-surum_gercekten-son.tar.gz", name, StudioId, 96L << 30,
                     [.. paths.Take(3).Select(p => new DemoLane(p, p.Local.SpeedBitsPerSecond / 13))], 0.4);
                 many.Drop(0);
                 Transfer(many);
@@ -189,7 +194,7 @@ public sealed class DemoSession : ILanSession
     }
 
     private static DemoTransfer Footage(double gigabytes, double done, TransferState state = TransferState.Transferring) => new(TransferDirection.Send,
-        T("Kapadokya çekimleri", "Cappadocia footage"), T("Stüdyo", "Studio"), StudioId, 312, (long)(gigabytes * (1L << 30)),
+        T("Kapadokya çekimleri", "Cappadocia footage"), T("Stüdyo", "Studio"), StudioId, (long)(gigabytes * (1L << 30)),
         [new(On(Usb4, "169.254.10.2"), 1_536L << 20), new(On(Lan, "192.168.1.41"), 246L << 20)], done, state);
 
     /// <summary>Görüntü üretici: sahnedeki aktarımı istenen duruma getirir.</summary>
@@ -216,7 +221,7 @@ public sealed class DemoSession : ILanSession
     {
         var used = PathSelector.Select(device.Paths, Node.Settings.Current.PathMode);
         Transfer(new DemoTransfer(TransferDirection.Send, Path.GetFileName(paths[0].TrimEnd('\\', '/')), device.Name,
-            device.DeviceId, paths.Count, 24L << 30, [.. used.Select(p => new DemoLane(p, p.Local.SpeedBitsPerSecond / 13))], 0));
+            device.DeviceId, 24L << 30, [.. used.Select(p => new DemoLane(p, p.Local.SpeedBitsPerSecond / 13))], 0));
     }
 
     public async Task<IReadOnlyList<DiagnosticItem>> DiagnoseAsync(CancellationToken ct = default)
@@ -336,11 +341,11 @@ public sealed class DemoSession : ILanSession
         private readonly DemoLane[] _lanes;
         private double _wave;
 
-        public DemoTransfer(TransferDirection direction, string name, string peer, string peerId, int files, long total,
+        public DemoTransfer(TransferDirection direction, string name, string peer, string peerId, long total,
             DemoLane[] lanes, double done, TransferState state = TransferState.Transferring)
         {
-            (Direction, DisplayName, PeerName, PeerDeviceId, FileCount, TotalBytes, _lanes) =
-                (direction, name, peer, peerId, files, total, lanes);
+            (Direction, DisplayName, PeerName, PeerDeviceId, TotalBytes, _lanes) =
+                (direction, name, peer, peerId, total, lanes);
             double sum = Math.Max(1, lanes.Sum(l => l.Speed));
             foreach (DemoLane lane in lanes) lane.Bytes = (long)(total * done * lane.Speed / sum);
             State = done >= 1 ? TransferState.Completed : state;
@@ -354,7 +359,6 @@ public sealed class DemoSession : ILanSession
         public string PeerDeviceId { get; }
         public string? ContentKey => null;
         public long TotalBytes { get; }
-        public int FileCount { get; }
         public long BytesTransferred => Math.Min(TotalBytes, _lanes.Sum(l => l.Bytes));
         public TransferState State { get; private set; }
         public TransferFailure? Failure { get; private set; }
@@ -368,7 +372,6 @@ public sealed class DemoSession : ILanSession
         public void Resume() => Set(TransferState.Transferring);
         public void Cancel() { if (CanCancel) Set(TransferState.Cancelled); }
         public void Drop(int lane) => _lanes[lane].IsUp = false;
-        public void Restore(int lane) => _lanes[lane].IsUp = true;
 
         public void Advance(double seconds)
         {

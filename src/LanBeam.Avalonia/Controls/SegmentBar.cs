@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using LanBeam.Core.Network;
+using LanBeam.Ui.Scene;
 
 namespace LanBeam.Ui.Controls;
 
@@ -34,7 +35,7 @@ public sealed class SegmentBar : Control
             {
                 double width = s.Fraction * bounds.Width;
                 if (width <= 0) continue;
-                context.FillRectangle(new ImmutableSolidColorBrush(LinkPalette.ColorOf(s.Kind)), new Rect(x, 0, width, bounds.Height));
+                context.FillRectangle(new ImmutableSolidColorBrush(ScenePalette.Dusk.LinkColor(s.Kind)), new Rect(x, 0, width, bounds.Height));
                 x += width;
                 // Bitişik iki yolun sınırı renk ayırt etmeden de görünsün.
                 context.FillRectangle(Track ?? Brushes.Black, new Rect(x - 1, 0, 1, bounds.Height));

@@ -46,7 +46,6 @@
                         <Button Classes="small" Content="{DynamicResource Str_PickPhoto}" VerticalAlignment="Center" Click="PickPhoto_Click" />
                     </StackPanel>
                     <WrapPanel x:Name="PresetPanel" Margin="-3,4,0,0" />
-
                 </StackPanel>
             </Grid>
             <Border Classes="rule" />
@@ -69,6 +68,7 @@
                             <RadioButton GroupName="Motion" Content="{DynamicResource Str_Motion_Off}" IsCheckedChanged="Motion_Changed" />
                         </StackPanel>
                     </Border>
+                    <TextBlock x:Name="MotionHint" Classes="dim" Text="{DynamicResource Str_MotionOffInSystem}" />
                     <TextBlock Text="{DynamicResource Str_Language}" Margin="0,8,0,0" />
                     <Border Classes="seg">
                         <StackPanel x:Name="LanguageChoices" Orientation="Horizontal">
@@ -161,6 +161,7 @@
                     <TextBlock x:Name="AboutText" />
                     <TextBlock x:Name="DataFolderText" Classes="dim" />
                     <TextBlock x:Name="FingerprintText" Classes="dim num" FontSize="12" />
+                    <Button Classes="small" Content="{DynamicResource Str_Licenses}" Margin="0,10,0,0" Click="Licenses_Click" />
                 </StackPanel>
             </Grid>
         </StackPanel>

@@ -125,6 +125,7 @@ public static partial class Loc
         ["Str_Remove"] = ("Kaldır", "Remove"),
         ["Str_About"] = ("Hakkında", "About"),
         ["Str_AboutFormat"] = ("LanBeam {0}, yerel ağda hızlı ve şifreli dosya aktarımı", "LanBeam {0}, fast and encrypted file transfer over your local network"),
+        ["Str_Licenses"] = ("Lisanslar", "Licenses"),
         ["Str_DataFolderFormat"] = ("Veri klasörü: {0}", "Data folder: {0}"),
         ["Str_FingerprintFormat"] = ("Cihaz kimliği (SHA-256): {0}", "Device identity (SHA-256): {0}"),
 
@@ -211,7 +212,6 @@ public static partial class Loc
         ["Str_Stage_Paused"] = ("Duraklatıldı", "Paused"),
         ["Str_SilentFormat"] = ("{0} yanıt vermiyor", "{0} is not responding"),
         ["Str_CablePlugged"] = ("USB4 kablosu takılı", "USB4 cable is plugged in"),
-        ["Str_SilentTitle"] = ("Diğer bilgisayarda LanBeam'i açın", "Open LanBeam on the other computer"),
         ["Str_SilentCableTitle"] = ("Diğer bilgisayar kabloyu kapalı tutuyor olabilir", "The other computer may be keeping the cable off"),
         ["Str_SilentStep1"] = ("Diğer bilgisayarın kilidini açın.", "Unlock the other computer."),
         ["Str_SilentStep2"] = ("Kabloyu çıkarıp yeniden takın.", "Unplug the cable and plug it back in."),
@@ -231,5 +231,6 @@ public static partial class Loc
         ["Str_Motion"] = ("Animasyonlar", "Animations"),
         ["Str_Motion_On"] = ("Açık", "On"),
         ["Str_Motion_Off"] = ("Kapalı", "Off"),
+        ["Str_MotionOffInSystem"] = ("Sisteminizde animasyonlar kapalı.", "Animations are turned off on your system."),
     };
 }

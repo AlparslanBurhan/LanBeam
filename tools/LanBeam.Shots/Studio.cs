@@ -46,7 +46,7 @@ internal sealed class Studio(string folder, string? filter)
     /// </summary>
     private static void ForgetLastWindow()
     {
-        foreach ((Type type, string name) in new[] { (typeof(Look), nameof(Look.Changed)), (typeof(Loc), nameof(Loc.LanguageChanged)), (typeof(App), nameof(App.AvatarChanged)) })
+        foreach ((Type type, string name) in new[] { (typeof(Look), nameof(Look.Changed)), (typeof(Loc), nameof(Loc.LanguageChanged)) })
             type.GetField(name, BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, null);
     }
 
@@ -200,6 +200,8 @@ internal sealed class Take(Studio studio, DemoSession demo, MainWindow window) :
         window.Show(section);
         if (settle) Run(1);
     }
+
+    public void FollowSystemMotion() => ((RadioButton)window.SettingsSection.MotionChoices.Children[0]).IsChecked = true;
 
     public void OpenList()
     {

@@ -9,10 +9,7 @@ using LanBeam.Ui.Session;
 namespace LanBeam.Ui.ViewModels;
 
 /// <summary>Altlıktaki tek bir hat: türü ve hızı ya da "Koptu".</summary>
-public sealed record StageLane(LinkKind Kind, string Name, string Value, bool IsBroken)
-{
-    public bool IsFine => !IsBroken;
-}
+public sealed record StageLane(LinkKind Kind, string Name, string Value, bool IsBroken);
 
 /// <summary>
 /// Gönder ekranı. Sahnenin varacağı durumu (<see cref="Scene"/>) ve altlıktaki metinleri üretir. Altlık
@@ -75,7 +72,7 @@ public sealed class StageViewModel(MainViewModel main) : ObservableObject
         IsReady = device is { IsOnline: true } && shown is null;
         HasCableHint = IsSilent && main.Session.Links.Any(l => l.Kind == LinkKind.Usb4) &&
                        !main.Devices.Any(d => d.Paths.Any(p => p.Local.Kind == LinkKind.Usb4));
-        SilentHint = Loc.Get(HasCableHint ? "Str_SilentCableTitle" : "Str_SilentTitle");
+        SilentHint = Loc.Get(HasCableHint ? "Str_SilentCableTitle" : "Str_OpenOther");
         ResultText = shown is null ? "" : Loc.Get(shown.IsCompleted ? "Str_StateCompleted"
             : shown.Transfer.State == TransferState.Rejected ? "Str_StateRejected" : "Str_NotCompleted");
         Reason = shown is null ? "" : IsPausedByPeer(shown) ? shown.StateText

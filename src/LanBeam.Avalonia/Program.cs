@@ -18,7 +18,10 @@ public sealed record LaunchOptions(string? DataDir, string[] SendPaths, bool Tra
             switch (args[i])
             {
                 case "--datadir" when hasValue: dataDir = args[++i]; break;
-                case "--send" when hasValue: send.Add(args[++i]); break;
+                case "--send" when hasValue:
+                    // Göreli yol, iletildiği çalışan kopyanın klasöründe aranmasın.
+                    if (args[++i].Length > 0) send.Add(Path.GetFullPath(args[i]));
+                    break;
                 case "--tray": tray = true; break;
                 case "--lang" when hasValue: language = args[++i]; break;
                 case "--demo":

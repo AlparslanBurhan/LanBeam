@@ -8,6 +8,7 @@ using LanBeam.Core.Network;
 using LanBeam.Ui;
 using LanBeam.Ui.Localization;
 using LanBeam.Ui.Scene;
+using LanBeam.Ui.Views;
 
 namespace LanBeam.Shots;
 
@@ -193,11 +194,45 @@ internal static class Checks
             take.Run(2);
             Expect(studio, "kullanıcının seçtiği kaybolunca", $"{App.MainVm.SelectedDevice?.DeviceId} {take.Timeline.State.IsLit}", "demo-laptop False");
         }
+        using (Take take = studio.Open("drop", "tr", false, new Size(1000, 660)))
+        {
+            take.Run(10);
+            Expect(studio, "kablo dönünce süren aktarımın yolları", string.Join(" ", App.MainVm.Transfers[0].Transfer.Lanes.Select(l => $"{l.Path.Local.Kind}:{l.IsUp}")), "Usb4:False Ethernet:True");
+            App.MainVm.Transfers[0].Transfer.Cancel();
+            take.Run(1);
+            Expect(studio, "aktarımdan sonra hazır durumdaki yol", $"{App.MainVm.Stage.IsReady} {App.MainVm.SelectedDevice?.BestKind}", "True Usb4");
+        }
         using (Take take = studio.Open("lost", "tr", false, new Size(1000, 660)))
         {
             take.Run(5);
             Expect(studio, "eşleşmemiş tek cihaz gidince", App.MainVm.SelectedDevice?.DeviceId, null);
         }
+    }
+
+    /// <summary>Uzun metin sonuna kadar kaydırılabilmeli, yalnız görünen satırlar kurulmalı.</summary>
+    public static void Licenses(Studio studio)
+    {
+        using var demo = Studio.Attach("devices", "tr", false);
+        var window = new LicensesWindow();
+        window.Show();
+        for (int i = 0; i < 20; i++)
+        {
+            window.Page.ScrollToEnd();
+            Studio.Settle();
+        }
+        Control[] rows = [.. window.Lines.GetRealizedContainers()];
+        Expect(studio, "lisansların sonu", $"{rows.Any(r => window.Lines.IndexFromContainer(r) == window.Lines.ItemCount - 1)} {rows.Length < 200}", "True True");
+        window.Hide();
+    }
+
+    /// <summary>Explorer çoklu seçimi yolları tek tek gönderir; aynı yol iki kez eklenmemeli.</summary>
+    public static void Picker(Studio studio)
+    {
+        using var demo = Studio.Attach("devices", "tr", false);
+        var window = new SendPickerWindow([@"D:\a.mov"]);
+        window.AddPaths([@"D:\b.mov"]);
+        window.AddPaths([@"D:\a.mov"]);
+        Expect(studio, "seçicide biriken yollar", window.PathsText.Text, "Gönderilecek: a.mov, b.mov");
     }
 
     private static void Expect(Studio studio, string what, string? got, string? expected)

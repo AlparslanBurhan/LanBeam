@@ -58,7 +58,7 @@ public sealed class SingleInstance : IDisposable
                     }
                 }
                 catch (OperationCanceledException) { break; }
-                catch (Exception) { }
+                catch (Exception) { await Task.Delay(500); } // kanal açılamıyorsa döngü işlemciyi tüketmesin
             }
         });
     }

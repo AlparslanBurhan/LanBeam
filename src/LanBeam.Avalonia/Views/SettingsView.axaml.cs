@@ -30,11 +30,11 @@ public partial class SettingsView : UserControl
         LoadSettings();
         App.Node.TrustedDevices.Changed += () => Dispatcher.UIThread.Post(RefreshTrusted);
         Loc.LanguageChanged += RefreshTexts;
+        Look.Changed += RefreshMotionHint;
     }
 
     private void LoadSettings()
     {
-        _loading = true;
         DeviceNameBox.Text = Current.DeviceName;
         DownloadFolderBox.Text = Current.DownloadFolder;
         AlwaysAskBox.IsChecked = Current.AlwaysAskDestination;
@@ -42,16 +42,24 @@ public partial class SettingsView : UserControl
         StreamCountText.Text = Current.StreamCount.ToString();
         PortBox.Text = Current.TcpPort.ToString();
         TrayBox.IsChecked = Current.MinimizeToTray;
-        // Demo gerçek kayıt defterini okumaz.
-        AutoStartBox.IsChecked = OperatingSystem.IsWindows() && !App.Session.IsDemo && AutoStartHelper.IsEnabled();
+        ShowAutoStart();
         Choose(LanguageChoices, Loc.CurrentLanguage == "en" ? 1 : 0);
         Choose(ThemeChoices, (int)Look.Settings.Theme);
         Choose(MotionChoices, (int)Look.Settings.Motion);
         RefreshTrusted();
         RefreshAvatar();
         RefreshTexts();
+        RefreshMotionHint();
         _loading = false;
     }
+
+    /// <summary>Kutuyu kayıt defterindeki gerçek duruma getirir; demo kayıt defterini okumaz.</summary>
+    private void ShowAutoStart() =>
+        AutoStartBox.IsChecked = OperatingSystem.IsWindows() && !App.Session.IsDemo && AutoStartHelper.IsEnabled();
+
+    /// <summary>"Sistemi izle" seçiliyken sahnenin neden durduğu görünsün.</summary>
+    private void RefreshMotionHint() =>
+        MotionHint.IsVisible = Look.Settings.Motion == MotionMode.System && !Look.IsMotionOn;
 
     /// <summary>Kod tarafında kurulan metinler; gerisi DynamicResource ile kendiliğinden değişir.</summary>
     private void RefreshTexts()
@@ -144,7 +152,6 @@ public partial class SettingsView : UserControl
         Save();
         App.Node.RefreshAvatar();
         RefreshAvatar();
-        App.RaiseAvatarChanged();
     }
 
     private void RefreshAvatar()
@@ -242,10 +249,11 @@ public partial class SettingsView : UserControl
 
     private async void AutoStart_Changed(object? sender, RoutedEventArgs e)
     {
-        if (_loading || !CanChangeSystem()) return;
+        if (_loading) return;
         bool enabled = AutoStartBox.IsChecked == true;
         try
         {
+            if (!CanChangeSystem()) return;
             AutoStartHelper.SetEnabled(enabled, App.ExePath);
             Current.AutoStart = enabled;
             Save();
@@ -253,6 +261,12 @@ public partial class SettingsView : UserControl
         catch (Exception ex)
         {
             await MessageWindow.ShowAsync("LanBeam", Loc.Format("Str_AutoStartFailedFormat", ex.Message));
+        }
+        finally
+        {
+            _loading = true;
+            ShowAutoStart(); // yazılamadıysa kutu eski hâline döner
+            _loading = false;
         }
     }
 
@@ -303,6 +317,8 @@ public partial class SettingsView : UserControl
         bool ok = await DiagnosticFixes.AddFirewallRuleAsync();
         await MessageWindow.ShowAsync(Loc.Get("Str_FirewallTitle"), Loc.Get(ok ? "Str_FirewallAdded" : "Str_FirewallFailed"));
     }
+
+    private void Licenses_Click(object? sender, RoutedEventArgs e) => new LicensesWindow().Show();
 
     // ----- Eşleştirilmiş cihazlar -----
 

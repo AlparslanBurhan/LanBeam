@@ -25,7 +25,7 @@ public partial class LinksView : UserControl
     {
         if (sender is not Button { DataContext: DiagnosticRow row } button) return;
         button.IsEnabled = false;
-        await DiagnosticFixes.ApplyAsync(row.Item);
-        button.IsEnabled = true;
+        try { await DiagnosticFixes.ApplyAsync(row.Item); }
+        finally { button.IsEnabled = true; }
     }
 }
