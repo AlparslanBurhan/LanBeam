@@ -13,7 +13,7 @@
     <RootNamespace>LanBeam.Ui</RootNamespace>
     <AssemblyTitle>LanBeam</AssemblyTitle>
     <Product>LanBeam</Product>
-    <Version>0.5.0</Version>
+    <Version>0.5.1</Version>
   </PropertyGroup>
 
   <!-- Windows'ta ad LanBeam.App kalmalı: 0.4.1'in kısayolu, sağ tık menüsü ve otomatik başlatma kaydı

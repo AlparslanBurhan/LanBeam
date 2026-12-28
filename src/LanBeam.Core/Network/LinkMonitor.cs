@@ -117,8 +117,10 @@ public sealed class LinkMonitor : IDisposable
             catch (NetworkInformationException) { }
 
             (string name, string description, LinkKind kind) = Describe(nic);
+            // Sanal bağdaştırıcının bildirdiği hız sürücünün yazdığı sabit bir sayıdır (Tailscale: 100 Gb/s), ölçü değildir.
+            long speed = kind == LinkKind.Virtual ? 0 : Math.Max(0, nic.Speed);
             foreach (UnicastIPAddressInformation a in addresses)
-                links.Add(new LocalLink(nic.Id, name, description, kind, a.Address.ToString(), a.PrefixLength, Math.Max(0, nic.Speed)));
+                links.Add(new LocalLink(nic.Id, name, description, kind, a.Address.ToString(), a.PrefixLength, speed));
         }
         if (OperatingSystem.IsMacOS()) FillMacUsb4Speed(links);
         _idByIndex = idByIndex;
