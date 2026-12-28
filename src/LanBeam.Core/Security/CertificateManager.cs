@@ -81,10 +81,7 @@ public static class CertificateManager
     }
 
     /// <summary>Sertifikanın SHA-256 parmak izi, büyük harf hex.</summary>
-    public static string GetFingerprint(X509Certificate2 certificate) =>
-        Convert.ToHexString(SHA256.HashData(certificate.RawData));
-
-    public static string GetFingerprint(System.Security.Cryptography.X509Certificates.X509Certificate certificate) =>
+    public static string GetFingerprint(X509Certificate certificate) =>
         Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData()));
 
     private static byte[] Protect(byte[] data) =>

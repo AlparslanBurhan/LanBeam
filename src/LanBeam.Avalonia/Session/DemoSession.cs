@@ -275,7 +275,7 @@ public sealed class DemoSession : ILanSession
         public int FileCount { get; }
         public long BytesTransferred => Math.Min(TotalBytes, _lanes.Sum(l => l.Bytes));
         public TransferState State { get; private set; }
-        public string? FailureReason => null;
+        public TransferFailure? Failure => null;
         public IReadOnlyList<LaneShare> Lanes => [.. _lanes.Select(l => new LaneShare(l.Path, l.Bytes, l.IsUp))];
         public bool CanPause => Direction == TransferDirection.Send && State == TransferState.Transferring;
         public bool CanResume => Direction == TransferDirection.Send && State == TransferState.Paused;

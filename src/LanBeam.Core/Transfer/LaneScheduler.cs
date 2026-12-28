@@ -5,7 +5,7 @@ using LanBeam.Core.Protocol;
 namespace LanBeam.Core.Transfer;
 
 /// <summary>Gönderimin tek bir yolu: üzerindeki akışlar ve teslim durumu.</summary>
-internal sealed class SendLane(TransferLane info, int id, int streams, bool acked, CancellationToken ct)
+internal sealed class SendLane(TransferLane info, int id, bool acked, CancellationToken ct)
 {
     private const int RateWindowMs = 2000;
     private long _sent;
@@ -15,7 +15,6 @@ internal sealed class SendLane(TransferLane info, int id, int streams, bool acke
 
     public TransferLane Info { get; } = info;
     public int Id { get; } = id;
-    public int Streams { get; } = streams;
     public CancellationTokenSource Stop { get; } = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
     /// <summary>Son teslim onayının ya da boşta kalınan son anın zaman damgası.</summary>

@@ -58,7 +58,9 @@ public sealed class LanBeamNode : IDisposable
         return LinkDoctor.Diagnose(Links, Discovery.Devices, facts, _busyPort, OperatingSystem.IsMacOS());
     }
 
-    public LanBeamNode(string? dataDirectory = null)
+    public LanBeamNode(string? dataDirectory = null) : this(dataDirectory, new TransferTimings()) { }
+
+    internal LanBeamNode(string? dataDirectory, TransferTimings timings)
     {
         Settings = new SettingsStore(dataDirectory);
         AppSettings s = Settings.Current;
@@ -79,11 +81,12 @@ public sealed class LanBeamNode : IDisposable
             Path.Combine(Settings.DataDirectory, "partials"), _links)
         {
             AvatarProvider = () => (AvatarTag, _customAvatarPng),
+            Timings = timings,
         };
         Listener.TransferStarted += Track;
 
         _sender = new TransferSender(_certificate, CertFingerprint, TrustedDevices,
-            s.DeviceId, () => Settings.Current.DeviceName, () => Settings.Current.PathMode, _links);
+            s.DeviceId, () => Settings.Current.DeviceName, () => Settings.Current.PathMode, _links, timings);
     }
 
     public void Start()
@@ -143,22 +146,23 @@ public sealed class LanBeamNode : IDisposable
     {
         // Aynı içerik aynı cihaza zaten gidiyorsa ikinci kopya açma: iki gönderim alıcıda
         // birbirinin oturumunu kapatıp durur.
+        TransferHandle handle;
         lock (_sends)
         {
             _sends.RemoveAll(x => x.Handle.IsFinished);
             foreach ((TransferHandle active, string deviceId, string[] activePaths) in _sends)
                 if (deviceId == target.DeviceId && activePaths.SequenceEqual(paths))
                     return active;
-        }
 
-        var handle = new TransferHandle
-        {
-            Direction = TransferDirection.Send,
-            DisplayName = FileTreeScanner.DisplayName(paths),
-            PeerName = target.Name,
-            PeerDeviceId = target.DeviceId,
-        };
-        lock (_sends) _sends.Add((handle, target.DeviceId, paths.ToArray()));
+            handle = new TransferHandle
+            {
+                Direction = TransferDirection.Send,
+                DisplayName = FileTreeScanner.DisplayName(paths),
+                PeerName = target.Name,
+                PeerDeviceId = target.DeviceId,
+            };
+            _sends.Add((handle, target.DeviceId, paths.ToArray()));
+        }
         Track(handle);
 
         _ = Task.Run(async () =>
@@ -172,7 +176,8 @@ public sealed class LanBeamNode : IDisposable
             }
             catch (Exception ex)
             {
-                handle.SetState(TransferState.Failed, $"Dosyalar okunamadı: {ex.Message}");
+                handle.SetState(TransferState.Failed, ex is FileNotFoundException { FileName: { } missing }
+                    ? new(TransferFailureCode.SourceMissing, missing) : new(TransferFailureCode.ScanFailed, ex.Message));
                 return;
             }
 

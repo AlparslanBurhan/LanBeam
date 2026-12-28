@@ -29,15 +29,23 @@ public sealed class JsonChannel : IAsyncDisposable
         var envelope = new Envelope<T>(type, body);
         byte[] payload = JsonSerializer.SerializeToUtf8Bytes(envelope, JsonOptions);
 
-        byte[] header = new byte[4];
-        BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
-
         await _sendLock.WaitAsync(ct).ConfigureAwait(false);
+        // İptal yalnız beklemeyi keser, yazmayı değil: yarım kalan bir TLS kaydı ardından gelecek
+        // "iptal" ya da "duraklat" mesajını da okunamaz yapardı. Ölü bağlantıda yazma, akış kapanınca biter.
+        Task write = WriteAndReleaseAsync(payload);
+        _ = write.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        await write.WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task WriteAndReleaseAsync(byte[] payload)
+    {
         try
         {
-            await _stream.WriteAsync(header, ct).ConfigureAwait(false);
-            await _stream.WriteAsync(payload, ct).ConfigureAwait(false);
-            await _stream.FlushAsync(ct).ConfigureAwait(false);
+            byte[] header = new byte[4];
+            BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
+            await _stream.WriteAsync(header).ConfigureAwait(false);
+            await _stream.WriteAsync(payload).ConfigureAwait(false);
+            await _stream.FlushAsync().ConfigureAwait(false);
         }
         finally
         {
@@ -52,8 +60,9 @@ public sealed class JsonChannel : IAsyncDisposable
     public async Task<ReceivedMessage?> ReceiveAsync(CancellationToken ct = default)
     {
         byte[] header = new byte[4];
-        if (!await ReadExactOrEofAsync(header, ct).ConfigureAwait(false))
-            return null;
+        int read = await _stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+        if (read == 0) return null;
+        if (read < header.Length) throw new EndOfStreamException();
 
         int length = BinaryPrimitives.ReadInt32LittleEndian(header);
         if (length <= 0 || length > MaxFrameBytes)
@@ -72,23 +81,12 @@ public sealed class JsonChannel : IAsyncDisposable
         return new ReceivedMessage(type, body);
     }
 
-    private async Task<bool> ReadExactOrEofAsync(Memory<byte> buffer, CancellationToken ct)
-    {
-        int total = 0;
-        while (total < buffer.Length)
-        {
-            int read = await _stream.ReadAsync(buffer[total..], ct).ConfigureAwait(false);
-            if (read == 0)
-                return total == 0 ? false : throw new EndOfStreamException();
-            total += read;
-        }
-        return true;
-    }
+    public ValueTask DisposeAsync() => _stream.DisposeAsync();
 
-    public async ValueTask DisposeAsync()
+    /// <summary>Zaten kopmuş olabilecek bağlantıyı kapatır.</summary>
+    internal async Task CloseQuietlyAsync()
     {
-        _sendLock.Dispose();
-        await _stream.DisposeAsync().ConfigureAwait(false);
+        try { await DisposeAsync().ConfigureAwait(false); } catch (Exception) { }
     }
 
     private sealed record Envelope<T>(string Type, T Body);

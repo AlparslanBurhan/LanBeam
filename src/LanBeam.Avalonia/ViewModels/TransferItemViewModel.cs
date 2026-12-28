@@ -84,18 +84,19 @@ public sealed class TransferItemViewModel : ObservableObject
         TransferState.WaitingApproval => Loc.Get("Str_StateWaitingApproval"),
         TransferState.Transferring => Loc.Get("Str_StateTransferring"),
         TransferState.Verifying => Loc.Get("Str_StateVerifying"),
+        TransferState.Reconnecting when Transfer.Failure?.Code == TransferFailureCode.ConnectionLost => Loc.Get("Str_StateReconnecting"),
         TransferState.Reconnecting => WithReason("Str_StateReconnecting"),
         TransferState.Paused when !IsSend => Loc.Get("Str_StatePeerPaused"),
         TransferState.Paused => WithReason("Str_StatePaused"),
         TransferState.Completed => Loc.Get("Str_StateCompleted"),
         TransferState.Rejected => WithReason("Str_StateRejected"),
         TransferState.Cancelled => Loc.Get("Str_StateCancelled"),
-        TransferState.Failed => Loc.Format("Str_StateFailedFormat", Transfer.FailureReason ?? Loc.Get("Str_Unknown")),
+        TransferState.Failed => Loc.Format("Str_StateFailedFormat", Transfer.Failure is { } f ? Loc.Describe(f) : Loc.Get("Str_Unknown")),
         _ => Transfer.State.ToString(),
     };
 
-    private string WithReason(string key) => Transfer.FailureReason is { Length: > 0 } reason
-        ? Loc.Format(key + "Format", reason) : Loc.Get(key);
+    private string WithReason(string key) => Transfer.Failure is { } failure
+        ? Loc.Format(key + "Format", Loc.Describe(failure)) : Loc.Get(key);
 
     /// <summary>Yarım saniyede bir: hız ölçümü ve bağlı özellikler.</summary>
     public void Tick()

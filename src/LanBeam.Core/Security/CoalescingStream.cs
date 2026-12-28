@@ -53,7 +53,7 @@ internal sealed class CoalescingStream(Stream inner) : Stream
         if (target.Length == 0) return 0;
         if (_readPos == _readCount)
         {
-            _readPos = 0;
+            _readPos = _readCount = 0; // okuma iptal edilirse eldeki eski veri yeni sanılmasın
             _readCount = await inner.ReadAsync(_read, ct).ConfigureAwait(false);
             if (_readCount == 0) return 0;
         }

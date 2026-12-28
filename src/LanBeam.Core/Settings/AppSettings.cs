@@ -38,9 +38,6 @@ public sealed class AppSettings
     /// <summary>İlk çalıştırma güvenlik duvarı istemi bir kez gösterildi (reddedilse bile tekrarlanmaz).</summary>
     public bool FirewallPromptShown { get; set; }
 
-    /// <summary>Transfer sonrası parça hash'lerine ek olarak diskten tam doğrulama (v1'de chunk hash zaten aktif).</summary>
-    public bool VerifyAfterTransfer { get; set; } = true;
-
     public static string DefaultDownloadFolder()
     {
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

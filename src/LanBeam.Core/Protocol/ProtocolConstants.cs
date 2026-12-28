@@ -14,9 +14,6 @@ public static class ProtocolConstants
     /// <summary>Veri kanallarında dosyaların bölündüğü parça boyutu.</summary>
     public const int ChunkSize = 16 * 1024 * 1024;
 
-    /// <summary>Bu boyutun altındaki dosyalar tek parça olarak gönderilir (bölünmez).</summary>
-    public const long SplitThreshold = 32L * 1024 * 1024;
-
     /// <summary>
     /// Kimlik doğrulaması/eşleştirme öncesi tüm JSON çerçeveleri için üst sınır (2 MB).
     /// Eşleşmemiş bir cihazın büyük tampon ayırtarak bellek-DoS yapmasını engeller.
@@ -42,7 +39,4 @@ public static class ProtocolConstants
 
     /// <summary>Soket gönderme/alma tampon boyutu.</summary>
     public const int SocketBufferSize = 1024 * 1024;
-
-    /// <summary>Dosya okuma/yazma tampon boyutu.</summary>
-    public const int FileBufferSize = 1024 * 1024;
 }
