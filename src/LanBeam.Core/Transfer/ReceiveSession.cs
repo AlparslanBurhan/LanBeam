@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using LanBeam.Core.Network;
 using LanBeam.Core.Protocol;
 using Microsoft.Win32.SafeHandles;
 
@@ -18,6 +19,8 @@ public sealed class ReceiveSession : IDisposable
         public required int TotalChunks { get; init; }
         /// <summary>Tamamlanmış parça indeksi → doğrulanmış xxHash3.</summary>
         public readonly Dictionary<int, ulong> Done = [];
+        /// <summary>Şu an yazılan parçalar: iki yoldan gelen aynı parçanın ikincisi, kapanmış dosyaya yazmaya kalkmasın.</summary>
+        public readonly HashSet<int> Writing = [];
         public readonly object Gate = new();
         public SafeFileHandle? Handle;
         public bool Counted;
@@ -73,6 +76,45 @@ public sealed class ReceiveSession : IDisposable
 
     /// <summary>Eksik/bozuk parçaların gönderenden yeniden istenmesi gerekiyor.</summary>
     public event Action<List<ChunkRef>>? ResendNeeded;
+
+    /// <summary>Gönderen, yolu kopan oturumu öbür yoldan sürdürebiliyor (0.5.0+).</summary>
+    internal bool SenderIsMultiPath { get; init; }
+
+    private readonly Dictionary<int, TransferLane> _lanes = [];
+    private List<ChunkRef>? _unansweredResend;
+
+    /// <summary>Birden çok yol kullanıldıysa tek yolun kopması oturumu bitirmez.</summary>
+    internal bool SurvivesPathLoss
+    {
+        get { lock (_lanes) return SenderIsMultiPath && _lanes.Count > 1; }
+    }
+
+    /// <summary>Veri bağlantısının yolunu kaydeder; aynı yolun akışları tek kayıt paylaşır.</summary>
+    internal TransferLane JoinLane(int id, DevicePath path)
+    {
+        lock (_lanes)
+        {
+            if (!_lanes.TryGetValue(id, out TransferLane? lane))
+            {
+                _lanes[id] = lane = new TransferLane(path);
+                Handle.Lanes = _lanes.OrderBy(l => l.Key).Select(l => l.Value).ToList();
+            }
+            return lane;
+        }
+    }
+
+    internal Dictionary<int, long> LaneBytes()
+    {
+        lock (_lanes) return _lanes.ToDictionary(l => l.Key, l => l.Value.BytesTransferred);
+    }
+
+    /// <summary>Kontrol bağlantısı yenilendi: eskisiyle kaybolmuş olabilecek yeniden gönderim isteğini yineler.</summary>
+    internal void RepeatResendRequest()
+    {
+        List<ChunkRef>? request;
+        lock (_resendGate) request = _unansweredResend;
+        if (request is not null) ResendNeeded?.Invoke(request);
+    }
 
     public ReceiveSession(TransferOffer offer, string destinationRoot, string senderFingerprint,
         int streamCount, TransferHandle handle, string partialPath)
@@ -264,18 +306,18 @@ public sealed class ReceiveSession : IDisposable
     }
 
     /// <summary>Bir veri bağlantısını sonuna kadar tüketir. Her akış için ayrı çağrılır.</summary>
-    public async Task RunDataStreamAsync(Stream stream, CancellationToken cancellation)
+    public async Task RunDataStreamAsync(Stream stream, CancellationToken cancellation, TransferLane? lane = null)
     {
         lock (_stateGate)
         {
             if (_disposed) return;
             _users++;
         }
-        try { await ReadDataStreamAsync(stream, cancellation).ConfigureAwait(false); }
+        try { await ReadDataStreamAsync(stream, lane, cancellation).ConfigureAwait(false); }
         finally { Release(); }
     }
 
-    private async Task ReadDataStreamAsync(Stream stream, CancellationToken cancellation)
+    private async Task ReadDataStreamAsync(Stream stream, TransferLane? lane, CancellationToken cancellation)
     {
         // Oturum bitince (ör. yerini yeni bağlantıya bıraktıysa) ölü soketteki okuma da bırakılsın.
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, _abort.Token);
@@ -299,6 +341,7 @@ public sealed class ReceiveSession : IDisposable
                 return; // gönderen akışı kapattı
             }
 
+            lane?.AddBytes(header.Length);
             (int fileId, long offset, int length, ulong hash) = DataFraming.ReadHeader(header);
 
             if (fileId == ProtocolConstants.EndOfStreamFileId)
@@ -319,7 +362,12 @@ public sealed class ReceiveSession : IDisposable
             byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
             try
             {
-                await stream.ReadExactlyAsync(buffer.AsMemory(0, length), ct).ConfigureAwait(false);
+                for (int read = 0; read < length; read += DataFraming.SliceSize)
+                {
+                    int slice = Math.Min(DataFraming.SliceSize, length - read);
+                    await stream.ReadExactlyAsync(buffer.AsMemory(read, slice), ct).ConfigureAwait(false);
+                    lane?.AddBytes(slice);
+                }
 
                 if (DataFraming.Hash(buffer.AsSpan(0, length)) != hash)
                 {
@@ -344,7 +392,7 @@ public sealed class ReceiveSession : IDisposable
 
         lock (slot.Gate)
         {
-            if (slot.Done.ContainsKey(chunkIndex)) return; // elimizdeki parça yeniden geldi
+            if (slot.Done.ContainsKey(chunkIndex) || !slot.Writing.Add(chunkIndex)) return; // elimizdeki parça yeniden geldi
         }
 
         SafeFileHandle handle = EnsureHandle(slot);
@@ -353,8 +401,8 @@ public sealed class ReceiveSession : IDisposable
         bool fileCompleted = false;
         lock (slot.Gate)
         {
-            if (!slot.Done.TryAdd(chunkIndex, hash))
-                return; // aynı parça iki kez geldi; sayma
+            slot.Writing.Remove(chunkIndex);
+            slot.Done.Add(chunkIndex, hash);
             if (!slot.Counted && slot.Done.Count == slot.TotalChunks)
             {
                 slot.Counted = true;
@@ -435,8 +483,10 @@ public sealed class ReceiveSession : IDisposable
         {
             missing.AddRange(_pendingResend);
             _pendingResend.Clear();
+            missing = missing.Distinct().ToList();
+            _unansweredResend = missing;
         }
-        ResendNeeded?.Invoke(missing.Distinct().ToList());
+        ResendNeeded?.Invoke(missing);
     }
 
     private void QueueResend(ChunkRef chunk)

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
+using LanBeam.Core.Network;
 using LanBeam.Core.Protocol;
 using LanBeam.Core.Security;
 
@@ -21,6 +22,7 @@ public sealed class TransferListener : IDisposable
     private readonly Func<string> _deviceName;
     private readonly Func<int> _defaultStreamCount;
     private readonly string _partialsDirectory;
+    private readonly LinkMonitor _links;
 
     /// <summary>Kendi avatarımız: (etiket, özel fotoğraf PNG'si ya da null). UI/Node tarafından atanır.</summary>
     public Func<(string Tag, byte[]? Png)>? AvatarProvider { get; set; }
@@ -30,11 +32,20 @@ public sealed class TransferListener : IDisposable
     private static readonly TimeSpan PairingCooldown = TimeSpan.FromSeconds(3);
 
     private readonly ConcurrentDictionary<string, ReceiveSession> _sessions = new();
+    private readonly ConcurrentDictionary<string, SessionControl> _controls = new();
     private readonly SemaphoreSlim _connectionSlots = new(ProtocolConstants.MaxConcurrentConnections);
     private readonly ConcurrentDictionary<string, bool> _pairingInProgressByIp = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _recentPairingByIp = new();
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
+
+    /// <summary>Yolu kopan gönderenin oturuma öbür yoldan yeniden bağlanması için beklenen süre.</summary>
+    private static readonly TimeSpan ReattachTimeout = TimeSpan.FromSeconds(12);
+
+    public bool IsListening => _listener is not null;
+
+    /// <summary>Dinlenen port; dinleyici başlamadıysa 0.</summary>
+    public int Port => (_listener?.LocalEndpoint as IPEndPoint)?.Port ?? 0;
 
     /// <summary>Alıcı tarafta PIN gösterilmeli.</summary>
     public event Action<PairingPrompt>? PairingStarted;
@@ -47,8 +58,9 @@ public sealed class TransferListener : IDisposable
 
     public TransferListener(X509Certificate2 certificate, string ownFingerprint,
         TrustedDeviceStore trust, string deviceId, Func<string> deviceName, Func<int> defaultStreamCount,
-        string partialsDirectory)
+        string partialsDirectory, LinkMonitor links)
     {
+        _links = links;
         _partialsDirectory = partialsDirectory;
         _certificate = certificate;
         _ownFingerprint = ownFingerprint;
@@ -134,7 +146,10 @@ public sealed class TransferListener : IDisposable
                     await HandleControlAsync(channel, hello, peerFp, remoteIp, ct).ConfigureAwait(false);
                     break;
                 case ConnectionPurpose.Data:
-                    await HandleDataAsync(ssl, channel, hello, peerFp, ct).ConfigureAwait(false);
+                    await HandleDataAsync(ssl, channel, hello, peerFp, _links.Describe(socket), ct).ConfigureAwait(false);
+                    break;
+                case ConnectionPurpose.Reattach:
+                    await HandleReattachAsync(channel, hello, peerFp, ct).ConfigureAwait(false);
                     break;
                 case ConnectionPurpose.Avatar:
                     // Avatar yalnızca güvenilir (eşleşmiş) cihazlara sunulur — eşleşmemiş bir
@@ -175,7 +190,7 @@ public sealed class TransferListener : IDisposable
     {
         bool trusted = _trust.IsTrusted(peerFp);
         await channel.SendAsync(MessageTypes.HelloAck,
-            new HelloAckMessage(_deviceId, _deviceName(), trusted), ct).ConfigureAwait(false);
+            new HelloAckMessage(_deviceId, _deviceName(), trusted, MultiPath: true), ct).ConfigureAwait(false);
 
         if (!trusted && !await RunReceiverPairingAsync(channel, hello, peerFp, remoteIp, ct).ConfigureAwait(false))
             return;
@@ -313,7 +328,9 @@ public sealed class TransferListener : IDisposable
         string partialPath = PartialState.PathFor(_partialsDirectory, peerFp, PartialState.ComputeSignature(offer.Files));
 
         // Gönderen yeniden bağlandıysa eski oturum ölü soketi bekliyor olabilir: kapat, dosyaları bıraksın.
-        foreach (ReceiveSession old in _sessions.Values.Where(s => s.PartialPath == partialPath).ToList())
+        // Başarıyla biten oturum dosyalarını zaten bırakmıştır; onun son sözünü beklemeye gerek yok.
+        foreach (ReceiveSession old in _sessions.Values.Where(s => s.PartialPath == partialPath &&
+                     s.Completion is not { IsCompletedSuccessfully: true, Result: null }).ToList())
         {
             old.Fail("Bağlantı koptu.");
             await old.Closed.WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
@@ -373,20 +390,24 @@ public sealed class TransferListener : IDisposable
         };
 
         int streamCount = Math.Clamp(_defaultStreamCount(), 1, 8);
-        using var session = new ReceiveSession(offer, destination, peerFp, streamCount, handle, partialPath);
+        using var session = new ReceiveSession(offer, destination, peerFp, streamCount, handle, partialPath)
+        {
+            SenderIsMultiPath = hello.MultiPath,
+        };
+        var control = new SessionControl(channel);
         if (CheckFreeSpace(destination, session.BytesNeededOnDisk) is { } noSpace)
         {
             await channel.SendAsync(MessageTypes.Reject, new RejectMessage(noSpace), ct).ConfigureAwait(false);
             return;
         }
-        if (!_sessions.TryAdd(session.SessionId, session))
+        if (!_sessions.TryAdd(session.SessionId, session) || !_controls.TryAdd(session.SessionId, control))
             throw new InvalidOperationException("Oturum kimliği çakışması.");
 
         try
         {
             session.ResendNeeded += chunks =>
             {
-                _ = channel.SendAsync(MessageTypes.Resend, new ResendMessage(chunks), ct);
+                _ = control.Current.SendAsync(MessageTypes.Resend, new ResendMessage(chunks), ct);
             };
 
             handle.SetState(TransferState.Transferring);
@@ -409,10 +430,14 @@ public sealed class TransferListener : IDisposable
                     try { await Task.Delay(500, sessionCts.Token).ConfigureAwait(false); }
                     catch (OperationCanceledException) { break; }
 
+                    JsonChannel current = control.Current;
                     try
                     {
-                        await channel.SendAsync(MessageTypes.Progress,
-                            new ProgressMessage(handle.BytesTransferred), sessionCts.Token).ConfigureAwait(false);
+                        await current.SendAsync(MessageTypes.Progress, CurrentProgress(), sessionCts.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception) when (!sessionCts.Token.IsCancellationRequested && session.SurvivesPathLoss)
+                    {
+                        control.MarkLost(current); // öbür yoldan yeni kontrol bağlantısı gelebilir; kararı controlLoop verir
                     }
                     catch (Exception)
                     {
@@ -432,17 +457,42 @@ public sealed class TransferListener : IDisposable
             Task controlLoop = Task.Run(async () =>
             {
                 Task<ReceivedMessage?> pending = readTask;
-                while (!session.Completion.IsCompleted)
+                JsonChannel source = channel;
+                while (!session.Completion.IsCompleted || session.SurvivesPathLoss)
                 {
-                    ReceivedMessage? msg;
-                    try { msg = await pending.ConfigureAwait(false); }
-                    catch (Exception) { session.Fail("Bağlantı koptu."); return; }
-
-                    switch (msg?.Type)
+                    ReceivedMessage? msg = null;
+                    bool closed = false; // gönderen düzgün kapattı (yol kopması değil)
+                    if (await Task.WhenAny(pending, control.LostOrReplaced(source)).ConfigureAwait(false) == pending)
                     {
-                        case null:
+                        try
+                        {
+                            msg = await pending.ConfigureAwait(false);
+                            closed = msg is null;
+                        }
+                        catch (Exception) { }
+                    }
+
+                    if (msg is null)
+                    {
+                        bool finished = session.Completion.IsCompleted;
+                        if (!session.SurvivesPathLoss || finished && closed ||
+                            await control.WaitForReplacementAsync(source, ReattachTimeout, sessionCts.Token).ConfigureAwait(false) is not { } replacement)
+                        {
                             session.Fail("Bağlantı koptu.");
                             return;
+                        }
+                        source = replacement;
+                        pending = replacement.ReceiveAsync(sessionCts.Token);
+                        // Eski bağlantıda kaybolmuş olabilecek son söz ya da istek yinelenir.
+                        if (session.Completion is { IsCompletedSuccessfully: true, Result: null })
+                            await SendLastWordAsync<object?>(replacement, MessageTypes.Complete, null).ConfigureAwait(false);
+                        else
+                            session.RepeatResendRequest();
+                        continue;
+                    }
+
+                    switch (msg.Type)
+                    {
                         case MessageTypes.Pause:
                             endState = TransferState.Paused;
                             session.Fail("Gönderen duraklattı.");
@@ -456,7 +506,7 @@ public sealed class TransferListener : IDisposable
                             return;
                     }
 
-                    pending = channel.ReceiveAsync(sessionCts.Token);
+                    pending = source.ReceiveAsync(sessionCts.Token);
                 }
             });
 
@@ -467,7 +517,7 @@ public sealed class TransferListener : IDisposable
             if (handle.CancellationToken.IsCancellationRequested && completionTask is not { IsCompleted: true, Result: null })
             {
                 session.Fail("Transfer iptal edildi.", autoResume: false);
-                await SendLastWordAsync<object?>(channel, MessageTypes.Cancel, null).ConfigureAwait(false);
+                await SendLastWordAsync<object?>(control.Current, MessageTypes.Cancel, null).ConfigureAwait(false);
                 handle.SetState(TransferState.Cancelled, "Transfer iptal edildi.");
                 await WaitForSenderToCloseAsync(2000).ConfigureAwait(false);
                 return;
@@ -478,12 +528,12 @@ public sealed class TransferListener : IDisposable
             {
                 // Dosyalar tamam: bildirim gönderene ulaşmasa da bu transfer bitti.
                 handle.SetState(TransferState.Completed);
-                await SendLastWordAsync(channel, MessageTypes.Progress, new ProgressMessage(handle.BytesTransferred))
-                    .ConfigureAwait(false);
-                await SendLastWordAsync<object?>(channel, MessageTypes.Complete, null).ConfigureAwait(false);
+                await SendLastWordAsync(control.Current, MessageTypes.Progress, CurrentProgress()).ConfigureAwait(false);
+                await SendLastWordAsync<object?>(control.Current, MessageTypes.Complete, null).ConfigureAwait(false);
                 // Küçük dosyada 0.4.0 gönderen kalan veri bağlantılarını hâlâ kuruyor olabilir. Oturum
                 // hemen silinirse onlar reddedilir ve gönderen "Aktarılıyor"da asılı kalır.
-                await WaitForSenderToCloseAsync(5000).ConfigureAwait(false);
+                // Çok yolda kontrolün yolu tam bu sırada kopmuş olabilir: gönderen öbür yoldan gelip sonucu alsın.
+                await WaitForSenderToCloseAsync(session.SurvivesPathLoss ? 15_000 : 5000).ConfigureAwait(false);
                 return;
             }
 
@@ -491,7 +541,7 @@ public sealed class TransferListener : IDisposable
             // kopmasında hata mesajı yollama: gönderen onu kalıcı sayar, oysa yeniden bağlanabilir.
             if (session.IsLocalFailure)
             {
-                await SendLastWordAsync(channel, MessageTypes.Error, new ErrorMessage(failure)).ConfigureAwait(false);
+                await SendLastWordAsync(control.Current, MessageTypes.Error, new ErrorMessage(failure)).ConfigureAwait(false);
                 handle.SetState(TransferState.Failed, failure);
                 await WaitForSenderToCloseAsync(2000).ConfigureAwait(false);
                 return;
@@ -501,6 +551,9 @@ public sealed class TransferListener : IDisposable
             await WaitForSenderToCloseAsync(1000).ConfigureAwait(false);
             handle.SetState(endState, failure);
 
+            ProgressMessage CurrentProgress() =>
+                new(handle.BytesTransferred, session.SenderIsMultiPath ? session.LaneBytes() : null);
+
             // Oturum kapanınca veri soketleri de kopar. Gönderen bunu son mesajımızdan önce görürse
             // ağ kopması sanıp yeniden bağlanır: önce o kontrol bağlantısını kapatsın.
             Task WaitForSenderToCloseAsync(int timeoutMs) => Task.WhenAny(controlLoop, Task.Delay(timeoutMs, ct));
@@ -508,6 +561,8 @@ public sealed class TransferListener : IDisposable
         finally
         {
             _sessions.TryRemove(session.SessionId, out _);
+            _controls.TryRemove(session.SessionId, out _);
+            control.Close();
             // Kabul mesajı gönderilemeden kopan bağlantı: satır "Aktarılıyor"da, uyku engeli açık kalmasın.
             if (handle.IsBusy)
             {
@@ -596,25 +651,47 @@ public sealed class TransferListener : IDisposable
         return null;
     }
 
-    private async Task HandleDataAsync(SslStream ssl, JsonChannel channel, HelloMessage hello,
-        string peerFp, CancellationToken ct)
+    /// <summary>Bağlantının ait olduğu oturum; oturum anahtarı ve sertifika tutmuyorsa null.</summary>
+    private ReceiveSession? FindSession(HelloMessage hello, string peerFp) =>
+        hello.SessionId is not null &&
+        _sessions.TryGetValue(hello.SessionId, out ReceiveSession? session) &&
+        string.Equals(session.DataToken, hello.DataToken, StringComparison.Ordinal) &&
+        string.Equals(session.SenderFingerprint, peerFp, StringComparison.OrdinalIgnoreCase) ? session : null;
+
+    /// <summary>Yolu kopan kontrol bağlantısının yerine geçer; oturum bitene ya da yenisi gelene kadar açık kalır.</summary>
+    private async Task HandleReattachAsync(JsonChannel channel, HelloMessage hello, string peerFp, CancellationToken ct)
     {
-        if (hello.SessionId is null ||
-            !_sessions.TryGetValue(hello.SessionId, out ReceiveSession? session) ||
-            !string.Equals(session.DataToken, hello.DataToken, StringComparison.Ordinal) ||
-            !string.Equals(session.SenderFingerprint, peerFp, StringComparison.OrdinalIgnoreCase))
-        {
+        if (FindSession(hello, peerFp) is not { SurvivesPathLoss: true } session ||
+            !_controls.TryGetValue(session.SessionId, out SessionControl? control))
+            return;
+
+        channel.MaxFrameBytes = ProtocolConstants.MaxOfferFrame;
+        await channel.SendAsync(MessageTypes.HelloAck,
+            new HelloAckMessage(_deviceId, _deviceName(), true, MultiPath: true), ct).ConfigureAwait(false);
+        await control.Replace(channel).WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task HandleDataAsync(SslStream ssl, JsonChannel channel, HelloMessage hello,
+        string peerFp, DevicePath path, CancellationToken ct)
+    {
+        if (FindSession(hello, peerFp) is not { } session)
             return; // geçersiz veri bağlantısı: sessizce kapat
-        }
+        TransferLane lane = session.JoinLane(hello.Lane, path);
 
         await channel.SendAsync(MessageTypes.HelloAck,
             new HelloAckMessage(_deviceId, _deviceName(), true), ct).ConfigureAwait(false);
 
         try
         {
-            await session.RunDataStreamAsync(ssl, ct).ConfigureAwait(false);
+            await session.RunDataStreamAsync(ssl, ct, lane).ConfigureAwait(false);
+            if (!session.Completion.IsCompleted && session.SurvivesPathLoss) lane.IsUp = false; // gönderen bu yolu bıraktı
         }
         catch (OperationCanceledException) { }
+        catch (IOException) when (session.SurvivesPathLoss)
+        {
+            // Bu yol koptu. Gönderen kalanı öbür yoldan yollar; o da koptuysa kontrol bağlantısı bildirir.
+            if (!session.Completion.IsCompleted) lane.IsUp = false;
+        }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Okuma hatası = ağ koptu (gönderen yeniden bağlanabilir); geçersiz başlık = kalıcı hata.

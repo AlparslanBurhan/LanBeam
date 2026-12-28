@@ -31,17 +31,23 @@ public static class ConnectionPurpose
     public const string Control = "control";
     public const string Data = "data";
     public const string Avatar = "avatar";
+    /// <summary>Kontrol bağlantısını taşıyan yol koptu; süren oturuma başka yoldan yenisi bağlanıyor.</summary>
+    public const string Reattach = "reattach";
 }
 
+/// <param name="MultiPath">Gönderen, yolu kopan oturumu öbür yoldan sürdürebilir (0.5.0+). Eski sürüm alanı yok sayar.</param>
+/// <param name="Lane">Veri bağlantısının ait olduğu yolun sırası.</param>
 public sealed record HelloMessage(
     int ProtocolVersion,
     string Purpose,
     string DeviceId,
     string DeviceName,
     string? SessionId = null,
-    string? DataToken = null);
+    string? DataToken = null,
+    bool MultiPath = false,
+    int Lane = 0);
 
-public sealed record HelloAckMessage(string DeviceId, string DeviceName, bool Trusted);
+public sealed record HelloAckMessage(string DeviceId, string DeviceName, bool Trusted, bool MultiPath = false);
 
 /// <param name="Modified">Kaynağın son yazılma zamanı (UTC tick); aynı boyutta değişen içerik resume'da birleştirilmesin.</param>
 public sealed record FileEntry(int Id, string RelativePath, long Size, long Modified = 0);
@@ -64,7 +70,8 @@ public sealed record AcceptMessage(
 
 public sealed record RejectMessage(string Reason);
 
-public sealed record ProgressMessage(long BytesReceived);
+/// <param name="Lanes">Yol sırası → o yoldan gelen bayt; yalnız iki uç da çok yolu destekliyorsa dolu.</param>
+public sealed record ProgressMessage(long BytesReceived, Dictionary<int, long>? Lanes = null);
 
 /// <summary>Hash uyuşmazlığı olan parçaların yeniden gönderim isteği.</summary>
 public sealed record ResendMessage(List<ChunkRef> Chunks);

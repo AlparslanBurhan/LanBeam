@@ -16,7 +16,7 @@ public static class TlsHelper
         Socket socket, X509Certificate2 localCertificate, CancellationToken ct)
     {
         var network = new NetworkStream(socket, ownsSocket: true);
-        var ssl = new SslStream(network, leaveInnerStreamOpen: false,
+        var ssl = new SslStream(new CoalescingStream(network), leaveInnerStreamOpen: false,
             userCertificateValidationCallback: static (_, cert, _, _) => cert is not null);
         try
         {
@@ -45,7 +45,7 @@ public static class TlsHelper
         Socket socket, X509Certificate2 localCertificate, CancellationToken ct)
     {
         var network = new NetworkStream(socket, ownsSocket: true);
-        var ssl = new SslStream(network, leaveInnerStreamOpen: false,
+        var ssl = new SslStream(new CoalescingStream(network), leaveInnerStreamOpen: false,
             userCertificateValidationCallback: static (_, cert, _, _) => cert is not null);
         try
         {

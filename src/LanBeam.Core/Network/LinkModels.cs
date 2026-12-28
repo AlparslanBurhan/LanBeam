@@ -25,7 +25,11 @@ public sealed record LocalLink(
     long SpeedBitsPerSecond);
 
 /// <summary>Karşı cihaza giden tek bir yol: yerel arayüz + karşı tarafın o yoldaki adresi.</summary>
-public sealed record DevicePath(LocalLink Local, string RemoteAddress, DateTimeOffset LastSeen);
+public sealed record DevicePath(LocalLink Local, string RemoteAddress, DateTimeOffset LastSeen)
+{
+    /// <summary>Karşı arayüzün keşif paketinde bildirdiği hız; 0.4.1 ve öncesi bildirmez (0).</summary>
+    public long RemoteSpeedBitsPerSecond { get; init; }
+}
 
 public enum PathMode
 {
@@ -48,4 +52,6 @@ public sealed class TransferLane(DevicePath path)
     public bool IsUp { get => _isUp; internal set => _isUp = value; }
 
     internal void AddBytes(long count) => Interlocked.Add(ref _bytes, count);
+
+    internal void SetBytes(long count) => Interlocked.Exchange(ref _bytes, count);
 }

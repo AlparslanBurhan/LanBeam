@@ -12,6 +12,9 @@ public static class DataFraming
 {
     public const int HeaderSize = 4 + 8 + 4 + 8;
 
+    /// <summary>Yol başına ilerlemenin ölçüldüğü adım.</summary>
+    public const int SliceSize = 1024 * 1024;
+
     public static void WriteHeader(Span<byte> header, int fileId, long offset, int length, ulong hash)
     {
         BinaryPrimitives.WriteInt32LittleEndian(header, fileId);
@@ -30,12 +33,19 @@ public static class DataFraming
 
     /// <param name="frame">İlk <see cref="HeaderSize"/> baytı başlık için boş bırakılmış parça; başlık ve
     /// içerik tek yazmada gider (küçük dosyada ikinci TLS kaydı ve sistem çağrısı olmaz).</param>
+    /// <param name="sending">Her dilim yazılmadan önce boyutuyla çağrılır: hiç yazamayan yol da "bekleyen verisi var" görünsün.</param>
     public static async Task SendChunkAsync(Stream stream, int fileId, long offset,
-        Memory<byte> frame, CancellationToken ct)
+        Memory<byte> frame, CancellationToken ct, Action<int>? sending = null)
     {
         Memory<byte> payload = frame[HeaderSize..];
         WriteHeader(frame.Span, fileId, offset, payload.Length, Hash(payload.Span));
-        await stream.WriteAsync(frame, ct).ConfigureAwait(false);
+        for (int sent = 0; sent < frame.Length; sent += SliceSize)
+        {
+            Memory<byte> slice = frame.Slice(sent, Math.Min(SliceSize, frame.Length - sent));
+            sending?.Invoke(slice.Length);
+            await stream.WriteAsync(slice, ct).ConfigureAwait(false);
+            await stream.FlushAsync(ct).ConfigureAwait(false);
+        }
     }
 
     public static async Task SendEndOfStreamAsync(Stream stream, CancellationToken ct)

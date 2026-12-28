@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using LanBeam.Core.Discovery;
 using LanBeam.Core.Models;
@@ -27,6 +28,8 @@ public sealed class LanBeamNode : IDisposable
     public string CustomAvatarPath => Path.Combine(Settings.DataDirectory, "avatar.png");
 
     private byte[]? _customAvatarPng;
+    private readonly LinkMonitor _links = new();
+    private int? _busyPort;
     private readonly X509Certificate2 _certificate;
     private readonly TransferSender _sender;
     private readonly KeepAwake _keepAwake = new();
@@ -37,14 +40,23 @@ public sealed class LanBeamNode : IDisposable
     public event Action<TransferHandle>? TransferAdded;
 
     /// <summary>Bu bilgisayardaki çalışan arayüzler.</summary>
-    public IReadOnlyList<LocalLink> Links { get; private set; } = [];
+    public IReadOnlyList<LocalLink> Links => _links.Links;
 
     /// <summary>Arayüz takıldı, çıktı ya da adresi değişti (herhangi bir iş parçacığından).</summary>
     public event Action? LinksChanged;
 
     /// <summary>Bağlantı sorunlarını tarar; en önemlisi başta.</summary>
-    public Task<IReadOnlyList<DiagnosticItem>> DiagnoseAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<DiagnosticItem>>([]);
+    public async Task<IReadOnlyList<DiagnosticItem>> DiagnoseAsync(CancellationToken ct = default)
+    {
+        SystemFacts facts = await Task.Run(async () =>
+        {
+            _links.Refresh();
+            return OperatingSystem.IsWindows() ? WindowsFacts.Read()
+                : OperatingSystem.IsMacOS() ? await MacFacts.ReadAsync().ConfigureAwait(false)
+                : new SystemFacts();
+        }, ct).WaitAsync(ct).ConfigureAwait(false);
+        return LinkDoctor.Diagnose(Links, Discovery.Devices, facts, _busyPort, OperatingSystem.IsMacOS());
+    }
 
     public LanBeamNode(string? dataDirectory = null)
     {
@@ -57,25 +69,37 @@ public sealed class LanBeamNode : IDisposable
         TrustedDevices = new TrustedDeviceStore(Settings.DataDirectory);
 
         RefreshAvatar();
+        _links.Changed += () => LinksChanged?.Invoke();
 
         Discovery = new DiscoveryService(s.DeviceId, () => Settings.Current.DeviceName,
-            s.TcpPort, s.UdpPort, s.MulticastAddress, CertFingerprint, () => AvatarTag);
+            s.TcpPort, s.UdpPort, s.MulticastAddress, CertFingerprint, () => AvatarTag, _links);
 
         Listener = new TransferListener(_certificate, CertFingerprint, TrustedDevices,
             s.DeviceId, () => Settings.Current.DeviceName, () => Settings.Current.StreamCount,
-            Path.Combine(Settings.DataDirectory, "partials"))
+            Path.Combine(Settings.DataDirectory, "partials"), _links)
         {
             AvatarProvider = () => (AvatarTag, _customAvatarPng),
         };
         Listener.TransferStarted += Track;
 
         _sender = new TransferSender(_certificate, CertFingerprint, TrustedDevices,
-            s.DeviceId, () => Settings.Current.DeviceName);
+            s.DeviceId, () => Settings.Current.DeviceName, () => Settings.Current.PathMode, _links);
     }
 
     public void Start()
     {
-        Listener.Start(Settings.Current.TcpPort);
+        int port = Settings.Current.TcpPort;
+        try
+        {
+            Listener.Start(port);
+            _busyPort = null;
+        }
+        catch (SocketException)
+        {
+            _busyPort = port;
+            _links.Start(); // arayüz listesi ve tanı, dinleyici olmadan da çalışsın
+            throw;
+        }
         Discovery.Start();
     }
 
@@ -181,6 +205,7 @@ public sealed class LanBeamNode : IDisposable
         _keepAwake.Dispose();
         Discovery.Dispose();
         Listener.Dispose();
+        _links.Dispose();
         _certificate.Dispose();
     }
 }
