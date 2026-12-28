@@ -31,7 +31,7 @@ LanBeam'i iki bilgisayarda da açın, birbirlerini bulurlar. Dosya ya da klasör
 
 LanBeam en hızlı yolu kullanır, belirgin hız katacaksa ikinci yolu da ekler. İsterseniz yalnız en hızlı yolu ya da hepsini birden seçebilirsiniz. Birden çok yolun birlikte kullanılması için iki bilgisayarda da 0.5.0 gerekir. Kopan yol kullanılan tek yolsa yeniden bağlanmak birkaç saniye sürer.
 
-<!-- OLCUM -->
+USB4 desteği 0.5.0 ile geldi ve henüz gerçek bir kabloyla denenmedi; bu yüzden burada hız değeri yok.
 
 ## Bütün bilgisayarlar göz önünde
 

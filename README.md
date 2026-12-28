@@ -31,7 +31,7 @@ Open LanBeam on both computers and they find each other. Drop a file or a folder
 
 LanBeam uses the fastest path and adds a second one when it brings meaningful speed. You can also hold it to the fastest path, or use them all at once. Using several paths together needs 0.5.0 on both computers. If only one path was in use when it dropped, expect a few seconds of reconnecting.
 
-<!-- OLCUM -->
+USB4 support is new in 0.5.0 and has not been tried with a real cable yet, so there are no speed figures here.
 
 ## Every computer in view
 
