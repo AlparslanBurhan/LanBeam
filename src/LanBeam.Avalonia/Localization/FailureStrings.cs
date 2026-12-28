@@ -45,6 +45,32 @@ public static partial class Loc
         [TransferFailureCode.WriteFailed] = ("{0} yazılamadı: {1}", "Could not write {0}: {1}"),
         [TransferFailureCode.FinishFailed] = ("Dosyalar geldi ama aktarım tamamlanamadı: {0}", "The files arrived, but the transfer could not be completed: {0}"),
 
+        [TransferFailureCode.PeerNoSpace] = (
+            "Karşı cihazın diskinde yeterli yer yok ({0} MB gerekli).",
+            "The other device does not have enough disk space ({0} MB needed)."),
+        [TransferFailureCode.PeerWriteFailed] = ("Karşı cihaz {0} dosyasını yazamadı: {1}", "The other device could not write {0}: {1}"),
+        [TransferFailureCode.PeerFinishFailed] = (
+            "Dosyalar gitti ama karşı cihaz aktarımı tamamlayamadı: {0}",
+            "The files were sent, but the other device could not complete the transfer: {0}"),
+        [TransferFailureCode.PeerGotInvalidData] = (
+            "Karşı cihaz gelen verinin geçersiz olduğunu bildirdi.",
+            "The other device reported that the data it received is invalid."),
+        [TransferFailureCode.PeerGotInvalidOffer] = (
+            "Karşı cihaz gönderilen dosya listesini geçersiz buldu.",
+            "The other device reported that the file list is invalid."),
+        [TransferFailureCode.PeerGotDuplicateName] = (
+            "Aynı ada sahip birden çok dosya var, ayrı ayrı gönderin: {0}",
+            "Several files have the same name, send them separately: {0}"),
+        [TransferFailureCode.PeerCannotUsePath] = (
+            "Karşı cihaz bu dosya ya da klasör adını kullanamıyor: {0}",
+            "The other device cannot use this file or folder name: {0}"),
+        [TransferFailureCode.PeerPairingBusy] = (
+            "Karşı cihaz çok sık eşleştirme isteği aldı. {0} saniye sonra yeniden deneyin.",
+            "The other device received too many pairing requests. Try again in {0} seconds."),
+        [TransferFailureCode.PeerIncompatibleVersion] = (
+            "Karşı cihazdaki LanBeam sürümü bununla uyumlu değil. İki cihazı da güncelleyin.",
+            "The LanBeam version on the other device is not compatible with this one. Update both devices."),
+
         [TransferFailureCode.FromPeer] = ("{0}", "{0}"),
         [TransferFailureCode.Other] = ("{0}", "{0}"),
     };

@@ -73,7 +73,10 @@ public sealed record AcceptMessage(
     /// <summary>Resume: fileId → tamamlanmış chunk indeksleri (gönderen bunları atlar).</summary>
     Dictionary<int, int[]>? CompletedChunks = null);
 
-public sealed record RejectMessage(string Reason);
+/// <param name="Reason">Türkçe neden: 0.4.x bunu gösterir, yeni uç da kodu tanımazsa.</param>
+/// <param name="Code"><see cref="PeerFailureCodes"/> (0.5.0+). Eski sürüm alanı yok sayar.</param>
+/// <param name="Args">Kodun değişken parçaları (dosya yolu, MB, saniye).</param>
+public sealed record RejectMessage(string Reason, string? Code = null, string[]? Args = null);
 
 /// <param name="Lanes">Yol sırası → o yoldan gelen bayt; yalnız iki uç da çok yolu destekliyorsa dolu.</param>
 public sealed record ProgressMessage(long BytesReceived, Dictionary<int, long>? Lanes = null);
@@ -93,7 +96,28 @@ public sealed record PairingAnswerMessage(PairingRound1 Round1, PairingValue Rou
 /// <summary>Anahtar onayı: gönderen "confirm", alıcı "ok" ile yollar.</summary>
 public sealed record PairingConfirmMessage(byte[] Tag);
 
-public sealed record ErrorMessage(string Message);
+/// <summary>Alanlar <see cref="RejectMessage"/> ile aynı anlamdadır.</summary>
+public sealed record ErrorMessage(string Message, string? Code = null, string[]? Args = null);
+
+/// <summary>Alıcının gönderene bildirdiği nedenler. Kabloya yazılır: var olanı değiştirmek uyumu bozar.</summary>
+public static class PeerFailureCodes
+{
+    /// <summary>{0} gereken MB.</summary>
+    public const string NoSpace = "no-space";
+    /// <summary>{0} yol, {1} işletim sisteminin nedeni.</summary>
+    public const string WriteFailed = "write-failed";
+    /// <summary>{0} işletim sisteminin nedeni.</summary>
+    public const string FinishFailed = "finish-failed";
+    public const string InvalidData = "invalid-data";
+    public const string InvalidOffer = "invalid-offer";
+    /// <summary>{0} yol.</summary>
+    public const string DuplicateName = "duplicate-name";
+    /// <summary>{0} alıcının diskinde kullanılamayan yol.</summary>
+    public const string InvalidPath = "invalid-path";
+    /// <summary>{0} saniye sonra yeniden denenebilir.</summary>
+    public const string PairingBusy = "pairing-busy";
+    public const string IncompatibleVersion = "incompatible-version";
+}
 
 /// <summary>Avatar yanıtı: özel fotoğraf varsa PNG bayları, yoksa yalnızca etiket.</summary>
 public sealed record AvatarMessage(string Tag, string? PngBase64);

@@ -2,55 +2,58 @@ using LanBeam.Core.Protocol;
 
 namespace LanBeam.Core.Transfer;
 
-/// <summary>Teklifin kabulden önceki denetimi. Dönen metin ret nedeni olarak kabloya yazılır.</summary>
+/// <summary>Teklifin kabulden önceki denetimi. Dönen mesaj gönderene yollanır.</summary>
 internal static class OfferCheck
 {
-    /// <summary>Teklifi kabul etmeden önce doğrular. Sorun varsa reddetme nedenini, yoksa null döner.</summary>
-    public static string? Validate(TransferOffer offer, string destination)
+    private static readonly RejectMessage WrongTotal =
+        new("Teklifteki toplam boyut dosyalarla uyuşmuyor.", PeerFailureCodes.InvalidOffer);
+
+    /// <summary>Teklifi kabul etmeden önce doğrular. Sorun yoksa null döner.</summary>
+    public static RejectMessage? Validate(TransferOffer offer, string destination)
     {
         if (offer.Files.Count == 0 && offer.EmptyDirectories.Count == 0)
-            return "Boş teklif.";
+            return new("Boş teklif.", PeerFailureCodes.InvalidOffer);
 
         if (offer.Files.Any(f => f.Size < 0))
-            return "Geçersiz dosya boyutu (negatif).";
+            return new("Geçersiz dosya boyutu (negatif).", PeerFailureCodes.InvalidOffer);
 
         // Onay penceresi ve disk alanı denetimi TotalBytes'a dayanır; dosyaların gerçek toplamı olmalı.
         long total = 0;
         foreach (FileEntry f in offer.Files)
         {
             if (f.Size > offer.TotalBytes - total)
-                return "Teklifteki toplam boyut dosyalarla uyuşmuyor.";
+                return WrongTotal;
             total += f.Size;
         }
         if (total != offer.TotalBytes)
-            return "Teklifteki toplam boyut dosyalarla uyuşmuyor.";
+            return WrongTotal;
 
         // Yinelenen fileId → alıcıda sessiz veri kaybına yol açar; reddet.
         if (offer.Files.Select(f => f.Id).Distinct().Count() != offer.Files.Count)
-            return "Teklifte yinelenen dosya kimliği var.";
+            return new("Teklifte yinelenen dosya kimliği var.", PeerFailureCodes.InvalidOffer);
 
         // Aynı yola düşen iki dosya birbirini sessizce ezer (0.4.0, farklı klasörlerden aynı adlı
         // dosyaları böyle gönderiyor; büyük/küçük harfe duyarsız diskte "A.txt" ile "a.txt" de aynıdır).
         var paths = new HashSet<string>(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         if (offer.Files.FirstOrDefault(f => !paths.Add(f.RelativePath)) is { } twin)
-            return $"Teklifte aynı ada sahip birden çok dosya var, ayrı ayrı gönderin: {twin.RelativePath}";
+            return new($"Teklifte aynı ada sahip birden çok dosya var, ayrı ayrı gönderin: {twin.RelativePath}",
+                PeerFailureCodes.DuplicateName, [twin.RelativePath]);
 
         // Yol hatası transfer ortasında değil, baştan anlaşılır bir nedenle reddedilsin.
-        try
+        foreach (string path in offer.Files.Select(f => f.RelativePath).Concat(offer.EmptyDirectories))
         {
-            foreach (string path in offer.Files.Select(f => f.RelativePath).Concat(offer.EmptyDirectories))
-                FileTreeScanner.ResolveDestinationPath(destination, path);
-        }
-        catch (InvalidDataException ex)
-        {
-            return ex.Message;
+            try { FileTreeScanner.ResolveDestinationPath(destination, path); }
+            catch (InvalidDataException ex)
+            {
+                return new(ex.Message, PeerFailureCodes.InvalidPath, [path]);
+            }
         }
 
         return null;
     }
 
     /// <summary>Hedef diskte yeterli boş alan var mı? (Devasa boyut bildirip diski doldurmayı engeller.)</summary>
-    public static string? CheckFreeSpace(string destination, long needed)
+    public static RejectMessage? CheckFreeSpace(string destination, long needed)
     {
         try
         {
@@ -63,7 +66,10 @@ internal static class OfferCheck
                 long free = new DriveInfo(root).AvailableFreeSpace;
                 // %2 pay bırak.
                 if (needed > free - free / 50)
-                    return $"Hedef diskte yeterli alan yok ({needed / (1024 * 1024)} MB gerekli).";
+                {
+                    long megabytes = needed / (1024 * 1024);
+                    return new($"Hedef diskte yeterli alan yok ({megabytes} MB gerekli).", PeerFailureCodes.NoSpace, [$"{megabytes}"]);
+                }
             }
         }
         catch (Exception)

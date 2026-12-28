@@ -160,13 +160,13 @@ internal sealed class SendSession : IAsyncDisposable
                 return true;
 
             case MessageTypes.Error:
-                string reason = msg.As<ErrorMessage>().Message;
+                TransferFailure reason = TransferFailure.FromPeer(msg.As<ErrorMessage>());
                 // 0.4.0 alıcı ağ kopmasını da hata diye bildirir ama önce veri akışlarını kapatır:
                 // akış da koptuysa yeniden bağlanmayı dene. Yoksa hata alıcının kendisindedir
                 // (ör. disk dolu), yeniden denemek çözmez.
                 throw _firstFault.Task.IsCompleted
-                    ? new IOException().Because(TransferFailureCode.FromPeer, reason)
-                    : new InvalidOperationException().Because(TransferFailureCode.FromPeer, reason);
+                    ? new IOException().Because(reason)
+                    : new InvalidOperationException().Because(reason);
 
             default:
                 return false;

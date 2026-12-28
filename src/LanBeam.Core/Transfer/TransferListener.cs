@@ -134,7 +134,8 @@ public sealed class TransferListener : IDisposable
             if (hello.ProtocolVersion != ProtocolConstants.ProtocolVersion)
             {
                 await channel.SendAsync(MessageTypes.Error,
-                    new ErrorMessage("Uyumsuz protokol sürümü. İki tarafta da güncel sürümü kullanın."), ct)
+                    new ErrorMessage("Uyumsuz protokol sürümü. İki tarafta da güncel sürümü kullanın.",
+                        PeerFailureCodes.IncompatibleVersion), ct)
                     .ConfigureAwait(false);
                 return;
             }
@@ -193,7 +194,8 @@ public sealed class TransferListener : IDisposable
         {
             // HelloAck yerine: 0.4.x hata metnini yalnız bu adımda gösterir.
             await channel.SendAsync(MessageTypes.Error, new ErrorMessage(
-                "Bu LanBeam sürümü güvenli eşleştirmeyi desteklemiyor. İki cihazı da LanBeam 0.5.0'a güncelleyin."), ct)
+                "Bu LanBeam sürümü güvenli eşleştirmeyi desteklemiyor. İki cihazı da LanBeam 0.5.0'a güncelleyin.",
+                PeerFailureCodes.IncompatibleVersion), ct)
                 .ConfigureAwait(false);
             return;
         }
@@ -248,8 +250,10 @@ public sealed class TransferListener : IDisposable
     {
         if (!_pairingThrottle.TryStart(remoteIp, out TimeSpan wait))
         {
+            long seconds = (long)Math.Ceiling(wait.TotalSeconds);
             await channel.SendAsync(MessageTypes.Error, new ErrorMessage(
-                $"Karşı cihaz çok sık eşleştirme isteği aldı. {Math.Ceiling(wait.TotalSeconds)} saniye sonra yeniden deneyin."), ct)
+                $"Karşı cihaz çok sık eşleştirme isteği aldı. {seconds} saniye sonra yeniden deneyin.",
+                PeerFailureCodes.PairingBusy, [$"{seconds}"]), ct)
                 .ConfigureAwait(false);
             return false;
         }
@@ -385,7 +389,7 @@ public sealed class TransferListener : IDisposable
         // Kötü niyetli/hatalı teklif doğrulaması: yinelenen fileId, negatif boyut, güvensiz yol.
         if (OfferCheck.Validate(offer, destination) is { } invalid)
         {
-            await channel.SendAsync(MessageTypes.Reject, new RejectMessage(invalid), ct).ConfigureAwait(false);
+            await channel.SendAsync(MessageTypes.Reject, invalid, ct).ConfigureAwait(false);
             return;
         }
 
@@ -406,7 +410,7 @@ public sealed class TransferListener : IDisposable
         var control = new SessionControl(channel);
         if (OfferCheck.CheckFreeSpace(destination, session.BytesNeededOnDisk) is { } noSpace)
         {
-            await channel.SendAsync(MessageTypes.Reject, new RejectMessage(noSpace), ct).ConfigureAwait(false);
+            await channel.SendAsync(MessageTypes.Reject, noSpace, ct).ConfigureAwait(false);
             return;
         }
         _sessions[session.SessionId] = new ActiveSession(session, control);

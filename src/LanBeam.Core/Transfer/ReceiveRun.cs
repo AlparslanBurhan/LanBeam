@@ -69,7 +69,7 @@ internal sealed class ReceiveRun(ReceiveSession session, SessionControl control,
         // kopmasında hata mesajı yollama: gönderen onu kalıcı sayar, oysa yeniden bağlanabilir.
         if (session.IsLocalFailure)
         {
-            await SendLastWordAsync(control.Current, MessageTypes.Error, new ErrorMessage(failure.WireText)).ConfigureAwait(false);
+            await SendLastWordAsync(control.Current, MessageTypes.Error, failure.ToErrorMessage()).ConfigureAwait(false);
             handle.SetState(TransferState.Failed, failure);
             await WaitForSenderToCloseAsync(listening, 2000).ConfigureAwait(false);
             return;
@@ -163,6 +163,7 @@ internal sealed class ReceiveRun(ReceiveSession session, SessionControl control,
                     session.Fail(new(TransferFailureCode.CancelledByPeer), autoResume: false);
                     return;
                 case MessageTypes.Error:
+                    // Kodlar yalnız alıcının bildirdikleridir; gönderenden gelen hatanın metni gösterilir.
                     session.Fail(TransferFailure.FromPeer(msg.As<ErrorMessage>().Message));
                     return;
             }

@@ -194,7 +194,7 @@ public sealed class TransferSender
 
         ReceivedMessage decision = await ReceiveAsync(channel, ct, MessageTypes.Accept, MessageTypes.Reject).ConfigureAwait(false);
         if (decision.Type == MessageTypes.Accept) return decision.As<AcceptMessage>();
-        handle.SetState(TransferState.Rejected, TransferFailure.FromPeer(decision.As<RejectMessage>().Reason));
+        handle.SetState(TransferState.Rejected, TransferFailure.FromPeer(decision.As<RejectMessage>()));
         return null;
     }
 
@@ -240,7 +240,7 @@ public sealed class TransferSender
         ReceivedMessage msg = await PeerConnector.ReceiveOrThrowAsync(channel, ct).ConfigureAwait(false);
         if (expected.Contains(msg.Type)) return msg;
         throw msg.Type == MessageTypes.Error
-            ? new InvalidOperationException().Because(TransferFailureCode.FromPeer, msg.As<ErrorMessage>().Message)
+            ? new InvalidOperationException().Because(TransferFailure.FromPeer(msg.As<ErrorMessage>()))
             : new InvalidDataException().Because(TransferFailureCode.UnexpectedMessage, msg.Type);
     }
 
