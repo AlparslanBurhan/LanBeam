@@ -52,7 +52,7 @@ public sealed class LanBeamNode : IDisposable
         {
             _links.Refresh();
             return OperatingSystem.IsWindows() ? WindowsFacts.Read()
-                : OperatingSystem.IsMacOS() ? await MacFacts.ReadAsync().ConfigureAwait(false)
+                : OperatingSystem.IsMacOS() ? await MacFacts.ReadAsync(Links.FirstOrDefault(l => l.Kind == LinkKind.Usb4)?.Name).ConfigureAwait(false)
                 : new SystemFacts();
         }, ct).WaitAsync(ct).ConfigureAwait(false);
         return LinkDoctor.Diagnose(Links, Discovery.Devices, facts, _busyPort, OperatingSystem.IsMacOS());

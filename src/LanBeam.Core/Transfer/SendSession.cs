@@ -139,6 +139,7 @@ internal sealed class SendSession : IAsyncDisposable
                 ProgressMessage progress = msg.As<ProgressMessage>();
                 if (progress.BytesReceived > _handle.BytesTransferred) Volatile.Write(ref _lastStoredAt, Stopwatch.GetTimestamp());
                 _handle.SetBytes(progress.BytesReceived);
+                _handle.IsWaitingForDisk = progress.DiskWait;
                 if (progress.Lanes is { } received)
                     foreach ((SendLane lane, _) in _lanes) lane.OnAcked(received.GetValueOrDefault(lane.Id));
                 _handle.NotifyProgress();

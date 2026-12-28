@@ -36,6 +36,9 @@ public static class DiagnosticFixes
             case DiagnosticFix.AddFirewallRule when OperatingSystem.IsWindows():
                 ok = await AddFirewallRuleAsync();
                 break;
+            case DiagnosticFix.FixCableAddress when OperatingSystem.IsMacOS():
+                ok = await FixCableAddressAsync(item.InterfaceId);
+                break;
         }
 
         if (!ok) await MessageWindow.ShowAsync(Loc.Get($"Str_Fix_{item.Fix}"), Loc.Get("Str_FixFailed"));
@@ -68,6 +71,22 @@ public static class DiagnosticFixes
             return false;
         }
     }
+
+    /// <summary>Kablonun şu anki kendi seçtiği adresini kalıcı yapar; macOS sonraki takılışlarda adres dağıtılmasını beklemez.</summary>
+    private static Task<bool> FixCableAddressAsync(string? interfaceId) => Task.Run(() =>
+    {
+        if (App.Session.Links.FirstOrDefault(l => l.InterfaceId == interfaceId && l.Kind == LinkKind.Usb4) is not { } link ||
+            !link.Address.StartsWith("169.254.", StringComparison.Ordinal)) return false; // kablo bu arada çıktı
+        try
+        {
+            using Process? p = Process.Start("/usr/sbin/networksetup", ["-setmanual", link.Name, link.Address, "255.255.0.0"]);
+            return p is not null && p.WaitForExit(20000) && p.ExitCode == 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    });
 
     /// <summary>Tek bir ağı "Özel" yapar (UAC ister). Yükseltilmiş komuta yalnız sayısal arayüz sırası girer.</summary>
     [SupportedOSPlatform("windows")]

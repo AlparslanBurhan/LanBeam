@@ -124,7 +124,7 @@ public sealed class StageViewModel(MainViewModel main) : ObservableObject
         if (device is null) return Text("search", Loc.Get("Str_SearchingDevices"), "");
         if (live is not null)
         {
-            if (live.IsMoving && live.BytesPerSecond > 0)
+            if (live.IsMoving && (live.BytesPerSecond > 0 || live.Transfer.IsWaitingForDisk))
             {
                 (string value, string unit) = Format.SpeedParts(live.BytesPerSecond);
                 // Hareket kapalıyken akışın yönünü ışın anlatamaz.

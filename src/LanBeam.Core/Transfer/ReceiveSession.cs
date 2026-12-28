@@ -58,6 +58,7 @@ public sealed class ReceiveSession : IDisposable
     public string SenderFingerprint { get; }
     public int StreamCount { get; }
     public TransferHandle Handle { get; }
+    internal WriteWatch Writes { get; } = new();
     public string PartialPath { get; }
 
     /// <summary>Henüz diskte yer kaplamayan bayt sayısı (devamda önceden ayrılmış dosyalar düşülür).</summary>
@@ -371,8 +372,10 @@ public sealed class ReceiveSession : IDisposable
                     continue;
                 }
 
+                long write = Writes.Begin();
                 try { WriteChunk(slot, offset, buffer.AsSpan(0, length), hash); }
                 catch (Exception ex) { Fail(new(TransferFailureCode.WriteFailed, slot.Entry.RelativePath, ex.Message), local: true); }
+                finally { Writes.End(write); }
             }
             finally
             {

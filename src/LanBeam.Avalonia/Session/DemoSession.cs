@@ -200,6 +200,8 @@ public sealed class DemoSession : ILanSession
     /// <summary>Görüntü üretici: sahnedeki aktarımı istenen duruma getirir.</summary>
     internal void SetTransfer(TransferState state, TransferFailure? failure = null) => _transfers[^1].Set(state, failure);
 
+    internal void WaitForDisk() => _transfers[^1].IsWaitingForDisk = true;
+
     public void Lose(string id)
     {
         _deviceIds.Remove(id);
@@ -258,6 +260,7 @@ public sealed class DemoSession : ILanSession
         new(DiagnosticCodes.NetworkPublic, DiagnosticSeverity.Problem, [Lan.Name], DiagnosticFix.SetNetworkPrivate, Lan.InterfaceId),
         new(DiagnosticCodes.Usb4Unauthorized, DiagnosticSeverity.Problem, [], DiagnosticFix.OpenPrivacySettings),
         new(DiagnosticCodes.Usb4Blocked, DiagnosticSeverity.Problem, [Usb4.Name], DiagnosticFix.AddFirewallRule, Usb4.InterfaceId),
+        new(DiagnosticCodes.Usb4SlowStart, DiagnosticSeverity.Info, ["Thunderbolt Bridge"], DiagnosticFix.FixCableAddress, Usb4.InterfaceId),
         new(DiagnosticCodes.Usb4LinkNoDevice, DiagnosticSeverity.Warning, [Usb4.Name]),
         new(DiagnosticCodes.Usb4NoPeer, DiagnosticSeverity.Warning, []),
         new(DiagnosticCodes.NoDevices, DiagnosticSeverity.Warning, []),
@@ -364,6 +367,7 @@ public sealed class DemoSession : ILanSession
         public TransferState State { get; private set; }
         public TransferFailure? Failure { get; private set; }
         public IReadOnlyList<LaneShare> Lanes => [.. _lanes.Select(l => new LaneShare(l.Path, l.Bytes, l.IsUp))];
+        public bool IsWaitingForDisk { get; set; }
         public bool CanPause => Direction == TransferDirection.Send && State == TransferState.Transferring;
         public bool CanResume => Direction == TransferDirection.Send && State == TransferState.Paused;
         public bool CanCancel => State is not (TransferState.Completed or TransferState.Failed or TransferState.Rejected or TransferState.Cancelled) &&

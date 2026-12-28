@@ -71,7 +71,9 @@ public sealed class TransferItemViewModel : ObservableObject
     public double BytesPerSecond => !IsMoving ? 0 : Transfer.Lanes is { Count: > 0 } lanes ? lanes.Sum(LaneSpeed) : _total.Speed;
     /// <summary>Hız ölçülene kadar "0 MB/sn" yerine boş.</summary>
     public string SpeedText => BytesPerSecond > 0 ? Format.Speed(BytesPerSecond) : "";
-    public string EtaText => BytesPerSecond > 0
+    /// <summary>Kalan süre; disk bekletirken hız anlamını yitirdiği için yerine nedeni.</summary>
+    public string EtaText => IsMoving && Transfer.IsWaitingForDisk ? Loc.Get(IsSend ? "Str_PeerDiskWait" : "Str_DiskWait")
+        : BytesPerSecond > 0
         ? Loc.Format("Str_RemainingFormat", Format.Eta(Transfer.TotalBytes - Transfer.BytesTransferred, BytesPerSecond)) : "";
 
     public bool IsActive => Transfer.CanCancel;

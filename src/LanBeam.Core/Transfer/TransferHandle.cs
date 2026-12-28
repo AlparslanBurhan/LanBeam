@@ -51,6 +51,9 @@ public sealed class TransferHandle
     /// <summary>Durum değişince tetiklenir (herhangi bir iş parçacığından).</summary>
     public event Action<TransferHandle>? Changed;
 
+    /// <summary>Alıcının diski yazmayı bekletiyor; aktarım sürüyor ama ilerlemiyor olabilir.</summary>
+    public bool IsWaitingForDisk { get; internal set; }
+
     public long BytesTransferred => Interlocked.Read(ref _bytesTransferred);
 
     internal CancellationToken CancellationToken => _cts.Token;

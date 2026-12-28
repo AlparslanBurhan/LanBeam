@@ -6,18 +6,21 @@ namespace LanBeam.Core.Network;
 /// <summary>macOS'un salt okunur araçlarından tanı bilgisi.</summary>
 internal static class MacFacts
 {
-    public static async Task<SystemFacts> ReadAsync()
+    /// <param name="cable">USB4 ağının macOS'taki adı; kablo takılı değilse null.</param>
+    public static async Task<SystemFacts> ReadAsync(string? cable)
     {
+        Task<string?> address = cable is null ? Task.FromResult<string?>(null) : RunAsync("/usr/sbin/networksetup", "-getinfo", cable);
         Task<string?> port = RunAsync("/usr/sbin/ioreg", "-r", "-c", "IOPortTransportStateCIO", "-w0");
         Task<string?> bus = RunAsync("/usr/sbin/system_profiler", "SPThunderboltDataType");
         Task<string?> firewall = RunAsync("/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate");
         Task<string?> blocked = RunAsync("/usr/libexec/ApplicationFirewall/socketfilterfw", "--getappblocked", Environment.ProcessPath ?? "");
-        await Task.WhenAll(port, bus, firewall, blocked).ConfigureAwait(false);
+        await Task.WhenAll(port, bus, firewall, blocked, address).ConfigureAwait(false);
 
         return new SystemFacts
         {
             Usb4Unauthorized = port.Result is { } p && IsUnauthorized(p),
             HasUsb4Controller = bus.Result is { } b ? HasController(b) : null,
+            Usb4WaitsForAddress = address.Result?.StartsWith("DHCP Configuration", StringComparison.Ordinal) == true,
             Usb4LinkSpeed = bus.Result is { } s ? NegotiatedSpeed(s) : 0,
             FirewallAllowsPrivate = AllowsIncoming(firewall.Result, blocked.Result),
         };

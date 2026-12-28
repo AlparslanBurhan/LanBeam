@@ -43,6 +43,11 @@ public static partial class Loc
             "{0} arayüzü 40 Gb/s yerine {1} bildiriyor. Aktarım bu hızda da çalışır. Daha yüksek hız için:\n1. Üstünde 40 ya da şimşek işareti olan bir kablo deneyin.\n2. Kabloyu arada hub ya da ekran olmadan doğrudan takın.",
             "{0} reports {1} instead of 40 Gb/s. Transfers work at this speed too. For a higher speed:\n1. Try a cable marked 40 or with a lightning bolt.\n2. Connect the cable directly, without a hub or display in between."),
 
+        ["Str_Diag_Usb4SlowStart_Title"] = ("Kablo takılınca bağlantı geç kuruluyor", "The cable takes a while to connect"),
+        ["Str_Diag_Usb4SlowStart_Body"] = (
+            "macOS, {0} için önce bir adres verilmesini bekler. İki bilgisayar arasındaki kabloda adres veren yoktur, bu yüzden her takılışta yaklaşık 18 saniye geçer.\n1. Beklememek için aşağıdaki düğmeyle adresi sabitleyin.\n2. Bu kabloyla İnternet Paylaşımı kullanıyorsanız sabitlemeyin. Geri almak için Ağ ayarlarında {0} için TCP/IP bölümünde «DHCP Kullanarak» seçeneğine dönün.",
+            "macOS first waits for {0} to be given an address. On a cable between two computers nothing hands one out, so about 18 seconds pass each time you plug it in.\n1. To skip the wait, set a fixed address with the button below.\n2. Do not do this if you use Internet Sharing over this cable. To undo it, open Network settings, choose {0}, and set TCP/IP back to Using DHCP."),
+
         ["Str_Diag_LinkLocalConflict_Title"] = ("{0} aynı adres aralığını kullanıyor", "{0} uses the same address range"),
         ["Str_Diag_LinkLocalConflict_Body"] = (
             "USB4 kablosunun kullandığı 169.254 ile başlayan adresler {0} arayüzünde de var. LanBeam kablonun arayüzünü doğrudan seçtiği için bir şey yapmanız gerekmez. Başka programlar kablo yolunu bulamazsa {0} bağlantısını geçici olarak kapatın.",

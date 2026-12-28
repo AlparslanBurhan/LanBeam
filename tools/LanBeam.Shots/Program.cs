@@ -60,6 +60,7 @@ foreach (string language in new[] { "tr", "en" })
             State("hata-uzun", "drop", TransferState.Failed, new(TransferFailureCode.PeerIdentityChanged, language == "en" ? "Studio" : "Stüdyo"));
             Page("ana-kopan", "drop", 6);
             Page("ana-alma", "receive", 5);
+            Page("ana-disk", "receive", 5, t => { t.Demo.WaitForDisk(); t.Run(1); });
             Page("ana-yanitsiz", "silent", 8);
             Page("ana-uzun", "stress", 5);
             Page("ana-uzun-liste", "stress", 5, t => t.OpenList());

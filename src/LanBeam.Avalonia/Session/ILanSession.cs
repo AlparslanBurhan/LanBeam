@@ -21,6 +21,7 @@ public interface ITransfer
     TransferState State { get; }
     TransferFailure? Failure { get; }
     IReadOnlyList<LaneShare> Lanes { get; }
+    bool IsWaitingForDisk { get; }
     bool CanPause { get; }
     bool CanResume { get; }
     bool CanCancel { get; }

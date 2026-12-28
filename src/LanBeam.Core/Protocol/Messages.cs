@@ -79,7 +79,8 @@ public sealed record AcceptMessage(
 public sealed record RejectMessage(string Reason, string? Code = null, string[]? Args = null);
 
 /// <param name="Lanes">Yol sırası → o yoldan gelen bayt; yalnız iki uç da çok yolu destekliyorsa dolu.</param>
-public sealed record ProgressMessage(long BytesReceived, Dictionary<int, long>? Lanes = null);
+/// <param name="DiskWait">Alıcının diski yazmayı bekletiyor (0.5.2+). Eski sürüm alanı yok sayar.</param>
+public sealed record ProgressMessage(long BytesReceived, Dictionary<int, long>? Lanes = null, bool DiskWait = false);
 
 /// <summary>Hash uyuşmazlığı olan parçaların yeniden gönderim isteği.</summary>
 public sealed record ResendMessage(List<ChunkRef> Chunks);

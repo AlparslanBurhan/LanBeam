@@ -62,6 +62,7 @@ public sealed class CoreSession : ILanSession
         public TransferFailure? Failure => _handle.Failure;
         public IReadOnlyList<LaneShare> Lanes =>
             [.. _handle.Lanes.Select(l => new LaneShare(l.Path, l.BytesTransferred, l.IsUp))];
+        public bool IsWaitingForDisk => _handle.IsWaitingForDisk;
         public bool CanPause => _handle.CanPause;
         public bool CanResume => _handle.CanResume;
         public bool CanCancel => _handle.CanCancel;

@@ -17,7 +17,7 @@ internal sealed class ReceiveRun(ReceiveSession session, SessionControl control,
     private bool Succeeded => session.Completion is { IsCompletedSuccessfully: true, Result: null };
 
     private ProgressMessage CurrentProgress =>
-        new(handle.BytesTransferred, session.SenderIsMultiPath ? session.LaneBytes() : null);
+        new(handle.BytesTransferred, session.SenderIsMultiPath ? session.LaneBytes() : null, handle.IsWaitingForDisk);
 
     /// <param name="pending">Kanalda zaten süren okuma (kanalın tek okuyucusu olmalı).</param>
     public async Task RunAsync(JsonChannel channel, Task<ReceivedMessage?> pending)
@@ -89,12 +89,14 @@ internal sealed class ReceiveRun(ReceiveSession session, SessionControl control,
     /// <summary>İlerleme raporu ve periyodik resume kaydı.</summary>
     private async Task ReportProgressAsync(CancellationToken stopped)
     {
+        Task saving = Task.CompletedTask;
         for (int tick = 1; ; tick++)
         {
             try { await Task.Delay(timings.Tick, stopped).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
             if (session.Completion.IsCompleted) return;
 
+            handle.IsWaitingForDisk = session.Writes.IsWaiting();
             JsonChannel current = control.Current;
             try
             {
@@ -112,7 +114,8 @@ internal sealed class ReceiveRun(ReceiveSession session, SessionControl control,
             }
 
             handle.NotifyProgress();
-            if (tick % 6 == 0) session.SavePartial();
+            // Ayrı görevde: tıkanan disk kaydı bekletirken gönderen ilerleme almayı sürdürsün, yoksa bağlantıyı kopmuş sayar.
+            if (tick % 6 == 0 && saving.IsCompleted) saving = Task.Run(() => session.SavePartial());
         }
     }
 

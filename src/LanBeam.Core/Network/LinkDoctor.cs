@@ -8,6 +8,8 @@ internal sealed record SystemFacts
 {
     public bool? HasUsb4Controller { get; init; }
     public bool Usb4Unauthorized { get; init; }
+    /// <summary>macOS'ta kablo ağı adresini otomatik alıyor: karşıda dağıtan olmadığından her takılışta beklenir.</summary>
+    public bool Usb4WaitsForAddress { get; init; }
     /// <summary>
     /// USB4 hattının anlaştığı hız (bit/sn); bilinmiyorsa 0. Ağ arayüzünün bildirdiği hız bunun
     /// yerine geçmez: sürücü sağlam kabloda da daha düşük bir değer bildirebilir.
@@ -62,6 +64,9 @@ internal static class LinkDoctor
                 Add(DiagnosticCodes.Usb4LinkNoDevice, DiagnosticSeverity.Warning, id: link.InterfaceId, args: link.Name);
             if (facts.Usb4LinkSpeed is > 0 and < Usb4FullSpeed)
                 Add(DiagnosticCodes.Usb4SlowLink, DiagnosticSeverity.Info, id: link.InterfaceId, args: [link.Name, SpeedText(speed)]);
+            // 169.254 dışındaki adresi biri dağıtmıştır (ör. İnternet Paylaşımı): o düzene dokunulmaz.
+            if (facts.Usb4WaitsForAddress && IsLinkLocal(link))
+                Add(DiagnosticCodes.Usb4SlowStart, DiagnosticSeverity.Info, DiagnosticFix.FixCableAddress, link.InterfaceId, link.Name);
         }
         if (usb4.Any(IsLinkLocal))
         {
