@@ -14,6 +14,8 @@ public sealed class LinkMonitor : IDisposable
     private volatile Dictionary<int, string> _idByIndex = [];
     private Dictionary<string, string> _macPorts = [];
     private string _macPortsKey = "";
+    private long _macUsb4Speed;
+    private string _macUsb4Key = "";
     private bool _started;
 
     public IReadOnlyList<LocalLink> Links => _links;
@@ -118,6 +120,7 @@ public sealed class LinkMonitor : IDisposable
             foreach (UnicastIPAddressInformation a in addresses)
                 links.Add(new LocalLink(nic.Id, name, description, kind, a.Address.ToString(), a.PrefixLength, Math.Max(0, nic.Speed)));
         }
+        if (OperatingSystem.IsMacOS()) FillMacUsb4Speed(links);
         _idByIndex = idByIndex;
         return links;
     }
@@ -156,6 +159,21 @@ public sealed class LinkMonitor : IDisposable
         if (CommandRunner.TryRun("/usr/sbin/networksetup", ["-listallhardwareports"], TimeSpan.FromSeconds(3)) is not { } output) return;
         _macPorts = LinkClassifier.ParseMacHardwarePorts(output);
         _macPortsKey = key;
+    }
+
+    /// <summary>macOS, Thunderbolt köprüsü için ağ arayüzünde hız bildirmez; hattın hızı kablo her takıldığında bir kez okunur.</summary>
+    private void FillMacUsb4Speed(List<LocalLink> links)
+    {
+        string key = string.Join(',', links.Where(l => l.Kind == LinkKind.Usb4).Select(l => $"{l.InterfaceId} {l.Address}"));
+        if (key != _macUsb4Key)
+        {
+            _macUsb4Key = key;
+            _macUsb4Speed = key.Length > 0 && CommandRunner.TryRun("/usr/sbin/system_profiler", ["SPThunderboltDataType"], TimeSpan.FromSeconds(3)) is { } output
+                ? MacFacts.NegotiatedSpeed(output) : 0;
+        }
+        for (int i = 0; i < links.Count; i++)
+            if (links[i] is { Kind: LinkKind.Usb4, SpeedBitsPerSecond: 0 } link)
+                links[i] = link with { SpeedBitsPerSecond = _macUsb4Speed };
     }
 
     public void Dispose()

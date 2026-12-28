@@ -435,9 +435,10 @@ public sealed class SceneView : Control
         {
             int y0 = (int)Math.Floor(top * scale), y1 = (int)Math.Ceiling(bottom * scale), w = Math.Max(1, (int)Math.Ceiling(width * scale));
             _place = new Rect(0, y0 / scale, w / scale, (y1 - y0) / scale);
-            Bitmap = new RenderTargetBitmap(new PixelSize(w, y1 - y0), new Vector(96 * scale, 96 * scale));
+            // DrawImage kaynak alanı piksel sayar: bitmap'e ekranın DPI'ı verilirse şerit ekrana ikinci kez büyütülüp basılır.
+            Bitmap = new RenderTargetBitmap(new PixelSize(w, y1 - y0));
             using DrawingContext g = Bitmap.CreateDrawingContext();
-            using (g.PushTransform(Matrix.CreateTranslation(0, -_place.Y))) draw(g);
+            using (g.PushTransform(Matrix.CreateTranslation(0, -_place.Y) * Matrix.CreateScale(scale, scale))) draw(g);
         }
 
         public void Draw(DrawingContext g) => g.DrawImage(Bitmap, _place);
