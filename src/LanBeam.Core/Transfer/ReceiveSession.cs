@@ -33,9 +33,7 @@ public sealed class ReceiveSession : IDisposable
 
     private readonly ConcurrentDictionary<int, FileSlot> _slots = new();
     private readonly TransferOffer _offer;
-    private readonly List<ChunkRef> _pendingResend = [];
-    private readonly object _resendGate = new();
-    private readonly TaskCompletionSource<string?> _outcome =
+    private readonly TaskCompletionSource<TransferFailure?> _outcome =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenSource _abort = new();
@@ -50,7 +48,7 @@ public sealed class ReceiveSession : IDisposable
     private int _sentinelsSeen;
     private int _expectedSentinels;
     private int _finalized;
-    private bool _disposed;
+    private bool _disposed, _released;
     /// <summary>Oturum sahibi + çalışan veri akışları; sıfırlanınca dosyalar kapanır.</summary>
     private int _users = 1;
 
@@ -66,7 +64,7 @@ public sealed class ReceiveSession : IDisposable
     public long BytesNeededOnDisk { get; }
 
     /// <summary>null = başarı, aksi halde hata nedeni.</summary>
-    public Task<string?> Completion => _outcome.Task;
+    public Task<TransferFailure?> Completion => _outcome.Task;
 
     /// <summary>Hata bu cihazdan kaynaklandı (disk dolu, yazma izni yok): yeniden bağlanmak çözmez.</summary>
     public bool IsLocalFailure { get; private set; }
@@ -81,7 +79,7 @@ public sealed class ReceiveSession : IDisposable
     internal bool SenderIsMultiPath { get; init; }
 
     private readonly Dictionary<int, TransferLane> _lanes = [];
-    private List<ChunkRef>? _unansweredResend;
+    private volatile List<ChunkRef>? _unansweredResend;
 
     /// <summary>Birden çok yol kullanıldıysa tek yolun kopması oturumu bitirmez.</summary>
     internal bool SurvivesPathLoss
@@ -111,9 +109,7 @@ public sealed class ReceiveSession : IDisposable
     /// <summary>Kontrol bağlantısı yenilendi: eskisiyle kaybolmuş olabilecek yeniden gönderim isteğini yineler.</summary>
     internal void RepeatResendRequest()
     {
-        List<ChunkRef>? request;
-        lock (_resendGate) request = _unansweredResend;
-        if (request is not null) ResendNeeded?.Invoke(request);
+        if (_unansweredResend is { } request) ResendNeeded?.Invoke(request);
     }
 
     public ReceiveSession(TransferOffer offer, string destinationRoot, string senderFingerprint,
@@ -371,13 +367,12 @@ public sealed class ReceiveSession : IDisposable
 
                 if (DataFraming.Hash(buffer.AsSpan(0, length)) != hash)
                 {
-                    // TLS altında pratikte olmaz; disk/bellek hatasına karşı emniyet.
-                    QueueResend(new ChunkRef(fileId, offset, length));
+                    // TLS altında pratikte olmaz; bellek hatasına karşı emniyet. Parça eksik kalır, dalga sonunda yeniden istenir.
                     continue;
                 }
 
                 try { WriteChunk(slot, offset, buffer.AsSpan(0, length), hash); }
-                catch (Exception ex) { Fail($"Dosya yazılamadı ({slot.Entry.RelativePath}): {ex.Message}", local: true); }
+                catch (Exception ex) { Fail(new(TransferFailureCode.WriteFailed, slot.Entry.RelativePath, ex.Message), local: true); }
             }
             finally
             {
@@ -479,19 +474,8 @@ public sealed class ReceiveSession : IDisposable
         Volatile.Write(ref _expectedSentinels, 1);
         Interlocked.Exchange(ref _sentinelsSeen, 0);
 
-        lock (_resendGate)
-        {
-            missing.AddRange(_pendingResend);
-            _pendingResend.Clear();
-            missing = missing.Distinct().ToList();
-            _unansweredResend = missing;
-        }
+        _unansweredResend = missing;
         ResendNeeded?.Invoke(missing);
-    }
-
-    private void QueueResend(ChunkRef chunk)
-    {
-        lock (_resendGate) _pendingResend.Add(chunk);
     }
 
     private List<ChunkRef> ComputeMissingChunks()
@@ -543,13 +527,13 @@ public sealed class ReceiveSession : IDisposable
         }
         catch (Exception ex)
         {
-            Fail($"Tamamlama hatası: {ex.Message}", local: true);
+            Fail(new(TransferFailureCode.FinishFailed, ex.Message), local: true);
         }
     }
 
     /// <param name="autoResume">false: kullanıcı iptal etti, bir sonraki gönderimde yeniden sorulsun.</param>
     /// <param name="local">true: hata bu cihazda, gönderen yeniden denemesin.</param>
-    public void Fail(string reason, bool autoResume = true, bool local = false)
+    public void Fail(TransferFailure reason, bool autoResume = true, bool local = false)
     {
         lock (_stateGate)
         {
@@ -569,8 +553,8 @@ public sealed class ReceiveSession : IDisposable
         {
             // İptal kararı kalıcı: sonraki periyodik kayıt onu "sormadan devam"a çevirmesin.
             _autoResume &= autoResume;
-            // Başarıyla biten oturum partial dosyayı silmiştir; yarış sonucu yeniden yazma.
-            if (_outcome.Task is { IsCompleted: true, Result: null })
+            // Başarıyla biten oturum partial dosyayı silmiştir; kapanan oturumunkini yenisi devralmış olabilir.
+            if (_released || _outcome.Task is { IsCompleted: true, Result: null })
                 return;
             WritePartial();
         }
@@ -628,8 +612,11 @@ public sealed class ReceiveSession : IDisposable
             CloseSlotHandle(slot);
         // Damga dosya kapanırken alınır: açık olan dosyanın parçaları ancak bu son kayıtla, devamda
         // baştan okunmadan sürer.
-        if (_outcome.Task.IsCompleted)
-            SavePartial();
+        lock (_stateGate)
+        {
+            if (_outcome.Task.IsCompleted) SavePartial();
+            _released = true;
+        }
         lock (ReservedRoots) ReservedRoots.ExceptWith(_reservedRoots);
         _closed.TrySetResult();
     }

@@ -60,7 +60,7 @@ public sealed class CoreSession : ILanSession
         public int FileCount => _handle.FileCount;
         public long BytesTransferred => _handle.BytesTransferred;
         public TransferState State => _handle.State;
-        public string? FailureReason => _handle.FailureReason;
+        public TransferFailure? Failure => _handle.Failure;
         public IReadOnlyList<LaneShare> Lanes =>
             [.. _handle.Lanes.Select(l => new LaneShare(l.Path, l.BytesTransferred, l.IsUp))];
         public bool CanPause => _handle.CanPause;

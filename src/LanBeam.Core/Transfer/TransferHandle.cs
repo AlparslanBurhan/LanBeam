@@ -38,7 +38,6 @@ public sealed class TransferHandle
     public required string PeerDeviceId { get; init; }
     public long TotalBytes { get; internal set; }
     public int FileCount { get; internal set; }
-    public DateTimeOffset StartedAt { get; } = DateTimeOffset.Now;
 
     /// <summary>Aynı gönderenden aynı içeriğin kimliği; alıcı UI'sı devam eden oturumu eskisinin yerine koyar.</summary>
     public string? ContentKey { get; internal set; }
@@ -47,7 +46,7 @@ public sealed class TransferHandle
     public IReadOnlyList<TransferLane> Lanes { get; internal set; } = [];
 
     public TransferState State { get; private set; } = TransferState.Connecting;
-    public string? FailureReason { get; private set; }
+    public TransferFailure? Failure { get; private set; }
 
     /// <summary>Durum değişince tetiklenir (herhangi bir iş parçacığından).</summary>
     public event Action<TransferHandle>? Changed;
@@ -98,7 +97,7 @@ public sealed class TransferHandle
     }
 
     /// <summary>Duraklatılmış duruma geçer; Resume() ile tamamlanır, Cancel() ile OperationCanceledException fırlatır.</summary>
-    internal Task PauseUntilResumedAsync(string? reason)
+    internal Task PauseUntilResumedAsync(TransferFailure? reason)
     {
         var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _resumeSignal = signal;
@@ -110,11 +109,11 @@ public sealed class TransferHandle
 
     internal void SetBytes(long count) => Interlocked.Exchange(ref _bytesTransferred, count);
 
-    internal void SetState(TransferState state, string? failureReason = null)
+    internal void SetState(TransferState state, TransferFailure? failure = null)
     {
         if (IsFinished) return;
         State = state;
-        FailureReason = failureReason;
+        Failure = failure;
         Changed?.Invoke(this);
     }
 

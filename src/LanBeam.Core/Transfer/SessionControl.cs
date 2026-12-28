@@ -15,9 +15,17 @@ internal sealed class SessionControl(JsonChannel first)
         public TaskCompletionSource Lost { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         /// <summary>Yerine yenisi geldi ya da oturum bitti.</summary>
         public TaskCompletionSource Replaced { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Retire()
+        {
+            Lost.TrySetResult();
+            Replaced.TrySetResult();
+        }
     }
 
+    private readonly object _gate = new();
     private volatile Link _link = new(first);
+    private bool _closed;
 
     public JsonChannel Current => _link.Channel;
 
@@ -30,14 +38,17 @@ internal sealed class SessionControl(JsonChannel first)
         if (_link is var link && link.Channel == channel) link.Lost.TrySetResult();
     }
 
-    /// <returns>Yeni kanalın yerini de bir başkası alınca ya da oturum bitince tamamlanır.</returns>
+    /// <returns>Yeni kanalın yerini de bir başkası alınca ya da oturum bitince tamamlanır; oturum bu sırada bittiyse hemen.</returns>
     public Task Replace(JsonChannel channel)
     {
-        var next = new Link(channel);
-        Link previous = Interlocked.Exchange(ref _link, next);
-        previous.Lost.TrySetResult();
-        previous.Replaced.TrySetResult();
-        return next.Replaced.Task;
+        lock (_gate)
+        {
+            if (_closed) return Task.CompletedTask;
+            Link previous = _link, next = new(channel);
+            _link = next; // bekleyenler uyanınca yenisini görmeli
+            previous.Retire();
+            return next.Replaced.Task;
+        }
     }
 
     /// <summary>Kopan kanalın yerine geleni bekler; süre dolarsa null.</summary>
@@ -52,7 +63,10 @@ internal sealed class SessionControl(JsonChannel first)
 
     public void Close()
     {
-        _link.Lost.TrySetResult();
-        _link.Replaced.TrySetResult();
+        lock (_gate)
+        {
+            _closed = true;
+            _link.Retire();
+        }
     }
 }

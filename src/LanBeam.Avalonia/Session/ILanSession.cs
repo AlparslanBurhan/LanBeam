@@ -20,7 +20,7 @@ public interface ITransfer
     int FileCount { get; }
     long BytesTransferred { get; }
     TransferState State { get; }
-    string? FailureReason { get; }
+    TransferFailure? Failure { get; }
     IReadOnlyList<LaneShare> Lanes { get; }
     bool CanPause { get; }
     bool CanResume { get; }

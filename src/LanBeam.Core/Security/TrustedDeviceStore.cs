@@ -36,19 +36,16 @@ public sealed class TrustedDeviceStore
         lock (_gate) return _devices.ToList();
     }
 
-    public TrustedDevice? FindByFingerprint(string certFingerprint)
-    {
-        lock (_gate)
-            return _devices.FirstOrDefault(d =>
-                string.Equals(d.CertFingerprint, certFingerprint, StringComparison.OrdinalIgnoreCase));
-    }
-
     public TrustedDevice? FindByDeviceId(string deviceId)
     {
         lock (_gate) return _devices.FirstOrDefault(d => d.DeviceId == deviceId);
     }
 
-    public bool IsTrusted(string certFingerprint) => FindByFingerprint(certFingerprint) is not null;
+    public bool IsTrusted(string certFingerprint)
+    {
+        lock (_gate)
+            return _devices.Exists(d => string.Equals(d.CertFingerprint, certFingerprint, StringComparison.OrdinalIgnoreCase));
+    }
 
     public void AddOrUpdate(string deviceId, string name, string certFingerprint)
     {

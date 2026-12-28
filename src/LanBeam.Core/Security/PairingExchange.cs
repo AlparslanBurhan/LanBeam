@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using LanBeam.Core.Protocol;
+using LanBeam.Core.Transfer;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Agreement.JPake;
 using Org.BouncyCastle.Math;
@@ -96,8 +97,7 @@ internal sealed class PairingExchange
         try { check(); }
         catch (CryptoException ex)
         {
-            throw new InvalidOperationException(
-                "Karşı taraf doğrulanamadı (araya girme girişimi olabilir). Eşleştirme durduruldu.", ex);
+            throw new InvalidOperationException(null, ex).Because(TransferFailureCode.PeerUnverified);
         }
     }
 }

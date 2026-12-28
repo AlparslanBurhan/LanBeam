@@ -50,7 +50,6 @@ public sealed class DiscoveryService : IDisposable
 
     private UdpClient? _listener;
     private CancellationTokenSource? _cts;
-    private readonly List<Task> _loops = [];
     private readonly SemaphoreSlim _announceNow = new(0, 1);
 
     /// <summary>Cihaz eklendi ya da güncellendi.</summary>
@@ -94,9 +93,10 @@ public sealed class DiscoveryService : IDisposable
         _cts = new CancellationTokenSource();
         _links.Changed += OnLinksChanged;
 
-        _loops.Add(Task.Run(() => ReceiveLoopAsync(_cts.Token)));
-        _loops.Add(Task.Run(() => AnnounceLoopAsync(_cts.Token)));
-        _loops.Add(Task.Run(() => SweepLoopAsync(_cts.Token)));
+        CancellationToken ct = _cts.Token;
+        _ = Task.Run(() => ReceiveLoopAsync(ct));
+        _ = Task.Run(() => AnnounceLoopAsync(ct));
+        _ = Task.Run(() => SweepLoopAsync(ct));
     }
 
     private void JoinMulticastOnAllInterfaces(UdpClient client)
@@ -222,7 +222,7 @@ public sealed class DiscoveryService : IDisposable
     internal void HandlePacket(ReadOnlySpan<byte> bytes, IPAddress remote, LocalLink? via, DateTimeOffset now)
     {
         DiscoveryPacket? packet = JsonSerializer.Deserialize<DiscoveryPacket>(bytes, JsonOptions);
-        if (packet is null || packet.App != "lanbeam" || packet.Id == _deviceId)
+        if (packet is not { App: "lanbeam", Id: not null, Name: not null, Fp: not null } || packet.Id == _deviceId)
             return;
 
         string address = remote.ToString();
@@ -348,6 +348,6 @@ public sealed class DiscoveryService : IDisposable
     }
 
     /// <param name="Sp">Paketin çıktığı arayüzün hızı (bit/sn); 0.4.1 ve öncesinde yok.</param>
-    private sealed record DiscoveryPacket(string App, int V, string Id, string Name, int Port,
-        string Fp, bool Reply, bool Bye, string? Av = null, long Sp = 0);
+    private sealed record DiscoveryPacket(string? App, int V, string? Id, string? Name, int Port,
+        string? Fp, bool Reply, bool Bye, string? Av = null, long Sp = 0);
 }
