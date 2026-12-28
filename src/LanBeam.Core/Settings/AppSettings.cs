@@ -38,6 +38,9 @@ public sealed class AppSettings
     /// <summary>İlk çalıştırma güvenlik duvarı istemi bir kez gösterildi (reddedilse bile tekrarlanmaz).</summary>
     public bool FirewallPromptShown { get; set; }
 
+    /// <summary>Windows kısayol simgelerinin en son yenilendiği uygulama sürümü.</summary>
+    public string? ShortcutIconVersion { get; set; }
+
     public static string DefaultDownloadFolder()
     {
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

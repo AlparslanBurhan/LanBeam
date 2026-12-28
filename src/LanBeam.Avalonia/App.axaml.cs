@@ -121,6 +121,7 @@ public partial class App : Application
         if (OperatingSystem.IsWindows() && options.Demo is null && options.DataDir is null)
         {
             HealContextMenuIfMoved();
+            RefreshShortcutIconsAfterUpdate();
             await AskFirewallOnFirstRunAsync();
         }
     }
@@ -192,6 +193,17 @@ public partial class App : Application
                 ExplorerIntegration.Install(ExePath); // aynı anahtarların üzerine yazar
         }
         catch (Exception) { }
+    }
+
+    /// <summary>Windows, exe değişse de kısayolun eski simgesini önbellekten gösterir; her sürümde bir kez yenilenir.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void RefreshShortcutIconsAfterUpdate()
+    {
+        string version = typeof(App).Assembly.GetName().Version?.ToString() ?? "";
+        if (Node.Settings.Current.ShortcutIconVersion == version) return;
+        InstallHelper.RefreshShortcutIcons(ExePath);
+        Node.Settings.Current.ShortcutIconVersion = version;
+        Node.Settings.Save();
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]

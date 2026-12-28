@@ -49,6 +49,45 @@ public static class InstallHelper
         return InstalledExePath;
     }
 
+    /// <summary>
+    /// Bu exe'yi gösteren masaüstü ve görev çubuğu kısayollarını yeniden kaydeder. Yalnız bildirim göndermek
+    /// yetmez: Windows simgeyi kısayol dosyası değişince yeniden okur.
+    /// </summary>
+    public static void RefreshShortcutIcons(string exePath)
+    {
+        string pinned = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+        object? shell = null;
+        try
+        {
+            if (Type.GetTypeFromProgID("WScript.Shell") is not { } type) return;
+            dynamic links = shell = Activator.CreateInstance(type)!;
+            foreach (string folder in new[] { pinned, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) })
+            {
+                if (!Directory.Exists(folder)) continue;
+                foreach (string path in Directory.GetFiles(folder, "*.lnk"))
+                {
+                    try
+                    {
+                        dynamic link = links.CreateShortcut(path);
+                        if (!string.Equals((string)link.TargetPath, exePath, StringComparison.OrdinalIgnoreCase)) continue;
+                        link.Save();
+                        SHChangeNotify(0x2000 /* SHCNE_UPDATEITEM */, 0x0005 /* SHCNF_PATHW */, path, 0);
+                    }
+                    catch (Exception) { } // okunamayan ya da salt okunur kısayol: yalnız simgesi eski kalır
+                }
+            }
+        }
+        catch (Exception) { }
+        finally
+        {
+            if (shell is not null) Marshal.FinalReleaseComObject(shell);
+        }
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern void SHChangeNotify(int eventId, uint flags, string item1, nint item2);
+
     /// <summary>WScript.Shell COM üzerinden .lnk kısayolu oluşturur (ek bağımlılık gerektirmez).</summary>
     private static void CreateShortcut(string shortcutPath, string target, string workingDir, string description)
     {
