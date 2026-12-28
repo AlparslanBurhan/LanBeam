@@ -64,7 +64,7 @@ public sealed class StageViewModel(MainViewModel main) : ObservableObject
         }
         else
         {
-            IReadOnlyList<DevicePath> planned = PathPlan.InUse(Device.Paths, main.PathMode);
+            IReadOnlyList<DevicePath> planned = PathSelector.Select(Device.Paths, main.PathMode);
             rows = [.. planned.Select(p => Row(p, true, Loc.Get("Str_PathWillUse")))];
             rows.AddRange(Device.Paths
                 .Where(p => planned.All(u => u.Local.InterfaceId != p.Local.InterfaceId)).DistinctBy(p => p.Local.InterfaceId)

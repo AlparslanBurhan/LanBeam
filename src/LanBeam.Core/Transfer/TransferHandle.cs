@@ -35,6 +35,7 @@ public sealed class TransferHandle
     public required TransferDirection Direction { get; init; }
     public required string DisplayName { get; init; }
     public required string PeerName { get; init; }
+    public required string PeerDeviceId { get; init; }
     public long TotalBytes { get; internal set; }
     public int FileCount { get; internal set; }
     public DateTimeOffset StartedAt { get; } = DateTimeOffset.Now;

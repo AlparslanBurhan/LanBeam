@@ -8,16 +8,13 @@ namespace LanBeam.Ui.Session;
 
 public sealed class CoreSession : ILanSession
 {
-    /// <summary>TransferAdded, Node.Send dönmeden aynı iş parçacığında gelir; hedefi buradan öğrenir.</summary>
-    [ThreadStatic] private static string? _sendingTo;
-
     public CoreSession(LanBeamNode node)
     {
         Node = node;
         node.LinksChanged += () => LinksChanged?.Invoke();
         node.Discovery.DeviceUpdated += d => DeviceUpdated?.Invoke(d);
         node.Discovery.DeviceLost += id => DeviceLost?.Invoke(id);
-        node.TransferAdded += h => TransferAdded?.Invoke(new CoreTransfer(h, _sendingTo));
+        node.TransferAdded += h => TransferAdded?.Invoke(new CoreTransfer(h));
         node.Listener.PairingStarted += p => PairingStarted?.Invoke(p);
         node.Listener.OfferReceived += o => OfferReceived?.Invoke(o);
     }
@@ -35,12 +32,8 @@ public sealed class CoreSession : ILanSession
 
     public void Start() => Node.Start();
 
-    public void Send(DeviceInfo device, IReadOnlyList<string> paths)
-    {
-        _sendingTo = device.DeviceId;
-        try { Node.Send(device, paths, new UiSendInteraction()); }
-        finally { _sendingTo = null; }
-    }
+    public void Send(DeviceInfo device, IReadOnlyList<string> paths) =>
+        Node.Send(device, paths, new UiSendInteraction());
 
     public Task<IReadOnlyList<DiagnosticItem>> DiagnoseAsync(CancellationToken ct = default) => Node.DiagnoseAsync(ct);
 
@@ -50,10 +43,9 @@ public sealed class CoreSession : ILanSession
     {
         private readonly TransferHandle _handle;
 
-        public CoreTransfer(TransferHandle handle, string? peerDeviceId)
+        public CoreTransfer(TransferHandle handle)
         {
             _handle = handle;
-            PeerDeviceId = peerDeviceId;
             handle.Changed += _ => Changed?.Invoke();
         }
 
@@ -62,7 +54,7 @@ public sealed class CoreSession : ILanSession
         public TransferDirection Direction => _handle.Direction;
         public string DisplayName => _handle.DisplayName;
         public string PeerName => _handle.PeerName;
-        public string? PeerDeviceId { get; }
+        public string PeerDeviceId => _handle.PeerDeviceId;
         public string? ContentKey => _handle.ContentKey;
         public long TotalBytes => _handle.TotalBytes;
         public int FileCount => _handle.FileCount;

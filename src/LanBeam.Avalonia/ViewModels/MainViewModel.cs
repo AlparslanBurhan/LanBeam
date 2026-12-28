@@ -91,14 +91,9 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Aktarımın karşı ucu; alımda Core cihaz kimliği vermediği için adres, sonra ad eşleşir.</summary>
-    public DeviceItemViewModel? DeviceOf(ITransfer transfer)
-    {
-        if (transfer.PeerDeviceId is { } id) return Devices.FirstOrDefault(d => d.DeviceId == id);
-        HashSet<string> remotes = [.. transfer.Lanes.Select(l => l.Path.RemoteAddress)];
-        return Devices.FirstOrDefault(d => remotes.Contains(d.Device.Address) || d.Paths.Any(p => remotes.Contains(p.RemoteAddress)))
-            ?? Devices.FirstOrDefault(d => d.Name == transfer.PeerName);
-    }
+    /// <summary>Aktarımın karşı ucu; şu an görünmüyorsa null.</summary>
+    public DeviceItemViewModel? DeviceOf(ITransfer transfer) =>
+        Devices.FirstOrDefault(d => d.DeviceId == transfer.PeerDeviceId);
 
     public void ClearFinished()
     {

@@ -14,8 +14,7 @@ public interface ITransfer
     TransferDirection Direction { get; }
     string DisplayName { get; }
     string PeerName { get; }
-    /// <summary>Gönderimde hedef cihaz; alımda Core bildirmediği için null.</summary>
-    string? PeerDeviceId { get; }
+    string PeerDeviceId { get; }
     string? ContentKey { get; }
     long TotalBytes { get; }
     int FileCount { get; }

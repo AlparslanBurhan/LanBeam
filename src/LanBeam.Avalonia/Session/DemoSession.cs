@@ -103,7 +103,7 @@ public sealed class DemoSession : ILanSession
                 Add(LaptopId, T("Dizüstü", "Laptop"), 'B', 4, On(Lan, "192.168.1.52"));
                 Transfer(new DemoTransfer(TransferDirection.Send, T("Belgesel çekimleri", "Documentary footage"), T("Stüdyo", "Studio"), StudioId, 312, 186L << 30,
                     [new(On(Usb4, "169.254.93.4"), 1_640L << 20), new(On(Lan, "192.168.1.41"), 262L << 20)], 0.62));
-                Transfer(new DemoTransfer(TransferDirection.Receive, T("Sunum taslağı.key", "Pitch draft.key"), T("Dizüstü", "Laptop"), null, 1, 412L << 20,
+                Transfer(new DemoTransfer(TransferDirection.Receive, T("Sunum taslağı.key", "Pitch draft.key"), T("Dizüstü", "Laptop"), LaptopId, 1, 412L << 20,
                     [new(On(Lan, "192.168.1.52"), 270L << 20)], 1));
                 break;
             case "wifi":
@@ -124,7 +124,7 @@ public sealed class DemoSession : ILanSession
             case "dropped":
                 Add(StudioId, T("Stüdyo", "Studio"), 'A', 3, On(Lan, "192.168.1.41"));
                 Add(LaptopId, T("Dizüstü", "Laptop"), 'B', 4, On(WiFi, "192.168.1.52"));
-                var broken = new DemoTransfer(TransferDirection.Receive, T("Proje arşivi", "Project archive"), T("Stüdyo", "Studio"), null, 4810, 96L << 30,
+                var broken = new DemoTransfer(TransferDirection.Receive, T("Proje arşivi", "Project archive"), T("Stüdyo", "Studio"), StudioId, 4810, 96L << 30,
                     [new(On(Usb4, "169.254.93.4"), 1_600L << 20), new(On(Lan, "192.168.1.41"), 265L << 20)], 0.47);
                 broken.Drop(0);
                 Transfer(broken);
@@ -136,7 +136,7 @@ public sealed class DemoSession : ILanSession
 
     public void Send(DeviceInfo device, IReadOnlyList<string> paths)
     {
-        var used = Services.PathPlan.InUse(device.Paths, Node.Settings.Current.PathMode);
+        var used = PathSelector.Select(device.Paths, Node.Settings.Current.PathMode);
         Transfer(new DemoTransfer(TransferDirection.Send, Path.GetFileName(paths[0].TrimEnd('\\', '/')), device.Name,
             device.DeviceId, paths.Count, 24L << 30, [.. used.Select(p => new DemoLane(p, p.Local.SpeedBitsPerSecond / 13))], 0));
     }
@@ -254,7 +254,7 @@ public sealed class DemoSession : ILanSession
         private readonly DemoLane[] _lanes;
         private double _wave;
 
-        public DemoTransfer(TransferDirection direction, string name, string peer, string? peerId, int files, long total,
+        public DemoTransfer(TransferDirection direction, string name, string peer, string peerId, int files, long total,
             DemoLane[] lanes, double done, TransferState state = TransferState.Transferring)
         {
             (Direction, DisplayName, PeerName, PeerDeviceId, FileCount, TotalBytes, _lanes) =
@@ -269,7 +269,7 @@ public sealed class DemoSession : ILanSession
         public TransferDirection Direction { get; }
         public string DisplayName { get; }
         public string PeerName { get; }
-        public string? PeerDeviceId { get; }
+        public string PeerDeviceId { get; }
         public string? ContentKey => null;
         public long TotalBytes { get; }
         public int FileCount { get; }

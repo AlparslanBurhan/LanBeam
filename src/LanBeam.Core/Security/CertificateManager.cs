@@ -39,7 +39,7 @@ public static class CertificateManager
             try
             {
                 byte[] pfx = Unprotect(Settings.SettingsStore.ReadWithRetry(() => File.ReadAllBytes(path)));
-                return new X509Certificate2(pfx, (string?)null, LoadFlags);
+                return X509CertificateLoader.LoadPkcs12(pfx, null, LoadFlags);
             }
             catch (Exception ex) when (ex is not IOException)
             {
@@ -69,7 +69,7 @@ public static class CertificateManager
         File.WriteAllBytes(path, Protect(export));
         RestrictToOwner(path);
 
-        return new X509Certificate2(export, (string?)null, LoadFlags);
+        return X509CertificateLoader.LoadPkcs12(export, null, LoadFlags);
     }
 
     /// <summary>macOS/Linux'ta dosyayı yalnızca sahibin okuyup yazabileceği izne (600) çeker.</summary>

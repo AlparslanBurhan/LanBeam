@@ -393,6 +393,7 @@ public sealed class TransferListener : IDisposable
             Direction = TransferDirection.Receive,
             DisplayName = offer.DisplayName,
             PeerName = hello.DeviceName,
+            PeerDeviceId = hello.DeviceId,
             ContentKey = partialPath,
         };
 

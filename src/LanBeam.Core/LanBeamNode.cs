@@ -156,6 +156,7 @@ public sealed class LanBeamNode : IDisposable
             Direction = TransferDirection.Send,
             DisplayName = FileTreeScanner.DisplayName(paths),
             PeerName = target.Name,
+            PeerDeviceId = target.DeviceId,
         };
         lock (_sends) _sends.Add((handle, target.DeviceId, paths.ToArray()));
         Track(handle);
