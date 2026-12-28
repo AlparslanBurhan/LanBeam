@@ -1,10 +1,10 @@
 # LanBeam — macOS build
 
-The macOS app is built from `src/LanBeam.Avalonia` (Avalonia UI), which reuses the same
-`LanBeam.Core` engine as the Windows (WPF) app — so **macOS ↔ Windows transfers work out of the box.**
+The macOS and Windows apps are built from the same Avalonia UI project (`src/LanBeam.Avalonia`)
+on top of the `LanBeam.Core` engine — so **macOS ↔ Windows transfers work out of the box.**
 
 ## Requirements
-- macOS 11+ and the **.NET 8 SDK** (`brew install dotnet-sdk` or from dotnet.microsoft.com).
+- macOS 11+ and the **.NET 10 SDK** (`brew install dotnet-sdk` or from dotnet.microsoft.com).
 
 ## Build the `.app`
 ```bash
@@ -36,4 +36,5 @@ hdiutil create -volname LanBeam -srcfolder bin/macos/LanBeam.app -ov -format UDZ
 ```bash
 dotnet run --project src/LanBeam.Avalonia
 ```
-This also runs on Windows/Linux, which is handy for development.
+Add `-- --demo` to see every screen with sample devices and transfers, without touching the network
+or your settings (`--demo usb4|dual|wifi|dropped|empty`, `--lang tr|en`).

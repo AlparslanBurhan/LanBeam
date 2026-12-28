@@ -1,0 +1,216 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:LanBeam.Ui.Controls">
+
+    <Styles.Resources>
+        <!-- Fluent onay kutusunun işareti beyazdır; açık vurgu renginde okunması için koyulaştırılır. -->
+        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#0F181E" />
+        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#0F181E" />
+        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#0F181E" />
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#5C7685" />
+        <SolidColorBrush x:Key="TextControlBackground" Color="#0F181E" />
+        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#0F181E" />
+        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#0F181E" />
+        <SolidColorBrush x:Key="TextControlBorderBrush" Color="#5C7685" />
+        <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#3F6275" />
+        <SolidColorBrush x:Key="ComboBoxBackground" Color="#0F181E" />
+        <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#5C7685" />
+        <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1F2E37" />
+        <SolidColorBrush x:Key="ToolTipBackground" Color="#293B46" />
+        <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#5C7685" />
+        <SolidColorBrush x:Key="SliderTrackFill" Color="#5C7685" />
+    </Styles.Resources>
+
+    <Style Selector="Window">
+        <Setter Property="Background" Value="{StaticResource Ground}" />
+        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="FontFamily" Value="fonts:Inter#Inter, $Default" />
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+
+    <Style Selector="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="-0.4" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.strong">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.dim">
+        <Setter Property="Foreground" Value="{StaticResource InkDim}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="LineHeight" Value="19" />
+    </Style>
+    <Style Selector="TextBlock.num">
+        <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+
+    <!-- Çizgi simge: 16x16 tuval, rengi kapsayan metinden alır. -->
+    <Style Selector="Path.icon">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Stroke" Value="{Binding $self.(TextElement.Foreground)}" />
+        <Setter Property="StrokeThickness" Value="1.6" />
+        <Setter Property="StrokeLineCap" Value="Round" />
+        <Setter Property="StrokeJoin" Value="Round" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Button">
+        <Setter Property="Padding" Value="16,9" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{StaticResource Raised}" />
+        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource RaisedHover}" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="BorderBrush" Value="{StaticResource LineStrong}" />
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Line}" />
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Surface}" />
+            <Setter Property="Foreground" Value="#7E929E" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        </Style>
+    </Style>
+    <Style Selector="Button.primary">
+        <Setter Property="Background" Value="{StaticResource Paper}" />
+        <Setter Property="Foreground" Value="{StaticResource OnPaper}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Paper}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PaperHover}" />
+            <Setter Property="Foreground" Value="{StaticResource OnPaper}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PaperHover}" />
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#C9D7DE" />
+        </Style>
+    </Style>
+    <Style Selector="Button.tool">
+        <Setter Property="Padding" Value="9" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+
+    <Style Selector="TextBox, ComboBox">
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="Padding" Value="10,0,0,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="ScrollViewer.page">
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="Border.rule">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{StaticResource Line}" />
+    </Style>
+
+    <!-- Üst gezinme: seçili başlığın altında kısa ışık çizgisi. -->
+    <Style Selector="ListBox.nav">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="Transparent">
+                    <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}"
+                                      Foreground="{StaticResource InkDim}" FontWeight="Medium"
+                                      Margin="13,0" VerticalAlignment="Center" />
+                    <Border x:Name="Mark" Height="2" CornerRadius="1" Margin="13,0,13,9" VerticalAlignment="Bottom" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ ContentPresenter#Label">
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter#Label">
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        </Style>
+        <Style Selector="^:selected /template/ Border#Mark">
+            <Setter Property="Background" Value="{StaticResource Ink}" />
+        </Style>
+    </Style>
+
+    <!-- Cihaz şeridi -->
+    <Style Selector="ListBox.dock">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.dock > ListBoxItem">
+        <Setter Property="Padding" Value="10,8,16,8" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Surface}" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Raised}" />
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Raised}" />
+            <Setter Property="BorderBrush" Value="{StaticResource InkDim}" />
+        </Style>
+    </Style>
+
+    <Style Selector="ListBox.dock > ListBoxItem.target /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource RaisedHover}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Paper}" />
+    </Style>
+
+    <!-- Üç seçenekten biri (yol modu) -->
+    <Style Selector="RadioButton.choice">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="Box" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+                        BorderThickness="1" CornerRadius="10" Padding="16,14">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="16" Height="16" CornerRadius="8" BorderThickness="1.5" Margin="0,1,10,0"
+                                BorderBrush="{StaticResource InkDim}" VerticalAlignment="Top">
+                            <Border x:Name="Dot" Width="8" Height="8" CornerRadius="4" />
+                        </Border>
+                        <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" Foreground="{StaticResource Ink}" />
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#Box">
+            <Setter Property="Background" Value="{StaticResource Raised}" />
+        </Style>
+        <Style Selector="^:checked /template/ Border#Box">
+            <Setter Property="BorderBrush" Value="{StaticResource InkDim}" />
+            <Setter Property="Background" Value="{StaticResource Raised}" />
+        </Style>
+        <Style Selector="^:checked /template/ Border#Dot">
+            <Setter Property="Background" Value="{StaticResource Ink}" />
+        </Style>
+    </Style>
+</Styles>

@@ -1,5 +1,4 @@
-using System;
-using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
@@ -13,6 +12,9 @@ public abstract class ObservableObject : INotifyPropertyChanged
     protected void OnPropertyChanged([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
+    /// <summary>Bütün bağlı özellikleri tazeler.</summary>
+    protected void RaiseAll() => OnPropertyChanged(string.Empty);
+
     protected bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return false;
@@ -22,13 +24,23 @@ public abstract class ObservableObject : INotifyPropertyChanged
     }
 }
 
-public sealed class RelayCommand(Action<object?> execute, Predicate<object?>? canExecute = null) : ICommand
+public sealed class RelayCommand(Action execute) : ICommand
 {
-    public event EventHandler? CanExecuteChanged;
+    public event EventHandler? CanExecuteChanged { add { } remove { } }
+    public bool CanExecute(object? parameter) => true;
+    public void Execute(object? parameter) => execute();
+}
 
-    public bool CanExecute(object? parameter) => canExecute?.Invoke(parameter) ?? true;
-
-    public void Execute(object? parameter) => execute(parameter);
-
-    public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+public static class CollectionExtensions
+{
+    /// <summary>Listeyi yalnız değişen satırlarda günceller; 5 sn'de bir gelen aynı duyuru arayüzü yeniden kurmaz.</summary>
+    public static void ReplaceWith<T>(this ObservableCollection<T> target, IReadOnlyList<T> source)
+    {
+        for (int i = 0; i < source.Count; i++)
+        {
+            if (i >= target.Count) target.Add(source[i]);
+            else if (!EqualityComparer<T>.Default.Equals(target[i], source[i])) target[i] = source[i];
+        }
+        while (target.Count > source.Count) target.RemoveAt(target.Count - 1);
+    }
 }

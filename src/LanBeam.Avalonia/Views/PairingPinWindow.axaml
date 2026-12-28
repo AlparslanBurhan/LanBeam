@@ -1,25 +1,37 @@
-<Window xmlns="https://github.com/avaloniaui"
+<v:DialogWindow xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="LanBeam.Ui.Views.PairingPinWindow"
-        Title="{DynamicResource Str_PairingTitle}"
-        Width="420" SizeToContent="Height"
-        CanResize="False" Topmost="True" WindowStartupLocation="CenterScreen">
+        xmlns:v="using:LanBeam.Ui.Views"
+        x:Class="LanBeam.Ui.Views.PairingPinWindow">
+    <StackPanel Margin="28,40,28,28" Spacing="16">
+        <TextBlock Classes="title" FontSize="20" Text="{DynamicResource Str_PairingTitle}" />
 
-    <StackPanel Margin="24">
-        <TextBlock Text="{DynamicResource Str_PairingTitle}" FontSize="20" FontWeight="SemiBold" />
-        <TextBlock x:Name="InfoText" Margin="0,14,0,0" FontSize="14" TextWrapping="Wrap" />
-
-        <Border Margin="0,18,0,0" Padding="20" CornerRadius="10" Background="#18808080">
-            <TextBlock x:Name="PinText" FontSize="44" FontWeight="Bold" HorizontalAlignment="Center"
-                       FontFamily="Consolas,monospace" />
+        <Border x:Name="ChangedPanel" IsVisible="False" BorderBrush="{StaticResource Warning}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+            <Grid ColumnDefinitions="Auto,*">
+                <Path Classes="icon" Data="{StaticResource IconWarning}" Stroke="{StaticResource Warning}" VerticalAlignment="Top" Margin="0,2,12,0" />
+                <TextBlock Grid.Column="1" Text="{DynamicResource Str_FingerprintChangedWarning}" LineHeight="20" />
+            </Grid>
         </Border>
 
-        <StackPanel x:Name="WaitPanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0" Spacing="10">
-            <ProgressBar IsIndeterminate="True" Width="20" Height="20" />
-            <TextBlock Text="{DynamicResource Str_WaitingForCode}" Opacity="0.7" VerticalAlignment="Center" />
-        </StackPanel>
+        <TextBlock x:Name="InfoText" LineHeight="21" />
 
-        <TextBlock x:Name="ResultText" Margin="0,16,0,0" FontSize="14" FontWeight="SemiBold"
-                   HorizontalAlignment="Center" IsVisible="False" />
+        <ItemsControl x:Name="Digits" HorizontalAlignment="Center" Margin="0,6">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                    <Border Width="50" Height="64" CornerRadius="10" Background="{StaticResource Paper}">
+                        <TextBlock Classes="num" Text="{Binding}" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource OnPaper}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock x:Name="WaitText" Classes="dim" Text="{DynamicResource Str_WaitingForCode}" TextAlignment="Center" />
+        <StackPanel x:Name="ResultPanel" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" IsVisible="False">
+            <Path x:Name="ResultIcon" Classes="icon" />
+            <TextBlock x:Name="ResultText" Classes="strong" />
+        </StackPanel>
     </StackPanel>
-</Window>
+</v:DialogWindow>

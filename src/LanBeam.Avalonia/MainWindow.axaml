@@ -1,27 +1,44 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:views="using:LanBeam.Ui.Views"
+        xmlns:vm="using:LanBeam.Ui.ViewModels"
+        xmlns:v="using:LanBeam.Ui.Views"
         x:Class="LanBeam.Ui.MainWindow"
-        Title="LanBeam" Width="980" Height="640"
-        MinWidth="720" MinHeight="460"
-        WindowStartupLocation="CenterScreen">
+        x:DataType="vm:MainViewModel"
+        Title="LanBeam"
+        Width="1000" Height="660" MinWidth="760" MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="48">
 
-    <Grid ColumnDefinitions="200,*">
-        <Border Grid.Column="0" Background="#10808080">
-            <StackPanel Margin="8,16">
-                <TextBlock Text="LanBeam" FontSize="18" FontWeight="Bold" Margin="12,0,0,16" />
-                <ListBox x:Name="NavList" Background="Transparent" SelectionChanged="Nav_SelectionChanged">
-                    <ListBoxItem Content="{DynamicResource Str_NavDevices}" />
-                    <ListBoxItem Content="{DynamicResource Str_NavTransfers}" />
-                    <ListBoxItem Content="{DynamicResource Str_NavSettings}" />
-                </ListBox>
-            </StackPanel>
-        </Border>
+    <Grid RowDefinitions="48,*">
+        <Grid x:Name="TitleBar" ColumnDefinitions="Auto,Auto,*" Background="Transparent">
+            <TextBlock x:Name="Wordmark" Text="LanBeam" FontWeight="Bold" FontSize="15" LetterSpacing="-0.2"
+                       Margin="24,0,18,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+            <ListBox x:Name="NavList" Grid.Column="1" Classes="nav" SelectionChanged="Nav_SelectionChanged">
+                <ListBoxItem><TextBlock Text="{DynamicResource Str_NavDevices}" /></ListBoxItem>
+                <ListBoxItem>
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <TextBlock Text="{DynamicResource Str_NavTransfers}" />
+                        <Border IsVisible="{Binding HasActive}" Background="{StaticResource Raised}" CornerRadius="8"
+                                Padding="6,1" VerticalAlignment="Center">
+                            <TextBlock Classes="num" Text="{Binding ActiveCount}" FontSize="11" />
+                        </Border>
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem><TextBlock Text="{DynamicResource Str_NavLinks}" /></ListBoxItem>
+                <ListBoxItem><TextBlock Text="{DynamicResource Str_NavSettings}" /></ListBoxItem>
+            </ListBox>
+        </Grid>
 
-        <Panel Grid.Column="1" Margin="4,8,12,12">
-            <views:DevicesView x:Name="DevicesSection" />
-            <views:TransfersView x:Name="TransfersSection" IsVisible="False" />
-            <views:SettingsView x:Name="SettingsSection" IsVisible="False" />
+        <Panel Grid.Row="1">
+            <v:DevicesView x:Name="DevicesSection" />
+            <v:TransfersView x:Name="TransfersSection" IsVisible="False" />
+            <v:LinksView x:Name="LinksSection" IsVisible="False" />
+            <v:SettingsView x:Name="SettingsSection" IsVisible="False" />
         </Panel>
+
+        <!-- Yalnız demo modunda -->
+        <StackPanel x:Name="DemoBar" Grid.Row="1" Orientation="Horizontal" Spacing="4" Margin="12"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False" />
     </Grid>
 </Window>

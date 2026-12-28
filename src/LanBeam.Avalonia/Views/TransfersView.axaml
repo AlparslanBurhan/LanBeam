@@ -1,59 +1,80 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="LanBeam.Ui.Views.TransfersView">
+             xmlns:vm="using:LanBeam.Ui.ViewModels"
+             xmlns:c="using:LanBeam.Ui.Controls"
+             x:Class="LanBeam.Ui.Views.TransfersView"
+             x:DataType="vm:MainViewModel">
+    <Grid>
+        <ScrollViewer Classes="page">
+            <StackPanel MaxWidth="860" Margin="32,20,32,32">
+                <Grid ColumnDefinitions="*,Auto" MinHeight="40">
+                    <TextBlock Classes="title" Text="{DynamicResource Str_TransfersTitle}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="{DynamicResource Str_ClearFinished}" IsVisible="{Binding HasFinished}" Click="Clear_Click" />
+                </Grid>
 
-    <Grid RowDefinitions="Auto,*">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="12,8,12,4">
-            <TextBlock Grid.Column="0" Text="{DynamicResource Str_TransfersTitle}" Classes="h1" />
-            <Button Grid.Column="1" VerticalAlignment="Center" Content="{DynamicResource Str_ClearFinished}"
-                    Click="ClearFinished_Click" />
-        </Grid>
-
-        <ScrollViewer Grid.Row="1" Padding="4">
-            <Panel>
-                <TextBlock IsVisible="{Binding NoTransfers}" Margin="0,60,0,0" HorizontalAlignment="Center"
-                           FontSize="15" Opacity="0.6" Text="{DynamicResource Str_NoTransfers}" />
-
-                <ItemsControl ItemsSource="{Binding Transfers}">
+                <ItemsControl ItemsSource="{Binding Transfers}" Margin="0,8,0,0">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Classes="card" Margin="8,6">
-                                <Grid ColumnDefinitions="Auto,*,Auto">
-                                    <TextBlock Grid.Column="0" Text="{Binding DirectionArrow}" FontSize="24"
-                                               FontWeight="Bold" Margin="0,0,16,0" VerticalAlignment="Center"
-                                               Foreground="#4C9BE8" />
-                                    <StackPanel Grid.Column="1">
-                                        <StackPanel Orientation="Horizontal" Spacing="12">
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" />
-                                            <TextBlock Text="{Binding PeerText}" Opacity="0.6" FontSize="13"
-                                                       VerticalAlignment="Bottom" />
-                                        </StackPanel>
-                                        <ProgressBar Margin="0,8,0,0" Minimum="0" Maximum="100"
-                                                     Value="{Binding ProgressPercent}" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Spacing="14">
-                                            <TextBlock Text="{Binding StateText}" FontSize="12" Opacity="0.85" />
-                                            <TextBlock Text="{Binding BytesText}" FontSize="12" Opacity="0.6" />
-                                            <TextBlock Text="{Binding SpeedText}" FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="#4C9BE8" />
-                                            <TextBlock Text="{Binding EtaText}" FontSize="12" Opacity="0.6" />
-                                        </StackPanel>
+                        <DataTemplate x:DataType="vm:TransferItemViewModel">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,20,0,0">
+                                    <Panel Margin="0,3,14,0" VerticalAlignment="Top">
+                                        <Path Classes="icon" Data="{StaticResource IconUp}" IsVisible="{Binding IsSend}" />
+                                        <Path Classes="icon" Data="{StaticResource IconDown}" IsVisible="{Binding !IsSend}" />
+                                    </Panel>
+                                    <StackPanel Grid.Column="1" Spacing="3">
+                                        <TextBlock Classes="heading" Text="{Binding Title}" />
+                                        <TextBlock Classes="dim" Text="{Binding PeerText}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
-                                        <Button Content="{DynamicResource Str_Pause}" Command="{Binding PauseCommand}"
-                                                IsVisible="{Binding CanPause}" />
-                                        <Button Content="{DynamicResource Str_Resume}" Command="{Binding ResumeCommand}"
-                                                IsVisible="{Binding CanResume}" Classes="accent" />
-                                        <Button Content="{DynamicResource Str_Cancel}" Command="{Binding CancelCommand}"
-                                                IsVisible="{Binding IsActive}" />
-                                        <Button Content="✕" ToolTip.Tip="{DynamicResource Str_RemoveFromList}"
-                                                IsVisible="{Binding IsFinished}" Click="Remove_Click" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="16,0,0,0">
+                                        <Button Content="{DynamicResource Str_Pause}" Command="{Binding PauseCommand}" IsVisible="{Binding CanPause}" />
+                                        <Button Classes="primary" Content="{DynamicResource Str_Resume}" Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}" />
+                                        <Button Content="{DynamicResource Str_Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding IsActive}" />
+                                        <Button Classes="tool" IsVisible="{Binding IsFinished}" Click="Remove_Click"
+                                                ToolTip.Tip="{DynamicResource Str_RemoveFromList}" AutomationProperties.Name="{DynamicResource Str_RemoveFromList}">
+                                            <Path Classes="icon" Data="{StaticResource IconClose}" />
+                                        </Button>
                                     </StackPanel>
                                 </Grid>
-                            </Border>
+
+                                <c:SegmentBar Segments="{Binding Segments}" Track="{StaticResource Line}" Height="10" Margin="30,14,0,0" />
+
+                                <Grid ColumnDefinitions="*,Auto" Margin="30,10,0,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Path Classes="icon" Data="{StaticResource IconCheck}" Stroke="{StaticResource Good}" IsVisible="{Binding IsCompleted}" />
+                                        <Path Classes="icon" Data="{StaticResource IconProblem}" Stroke="{StaticResource Problem}" IsVisible="{Binding IsFailed}" />
+                                        <TextBlock Classes="num strong" Text="{Binding SpeedText}" IsVisible="{Binding IsMoving}" />
+                                        <TextBlock Classes="num" Text="{Binding StateText}" IsVisible="{Binding !IsMoving}" MaxWidth="460" />
+                                        <TextBlock Classes="dim num" Text="{Binding EtaText}" IsVisible="{Binding IsMoving}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
+                                        <TextBlock Classes="dim num" Text="{Binding BytesText}" VerticalAlignment="Center" />
+                                        <TextBlock Classes="num strong" Text="{Binding PercentText}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Hangi yoldan ne kadar -->
+                                <ItemsControl ItemsSource="{Binding Lanes}" Margin="30,8,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:LaneRow">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
+                                                <c:SampleBeam Lane="{Binding Sample}" Margin="0,0,12,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" />
+                                                <TextBlock Grid.Column="2" Classes="dim num" Text="{Binding Detail}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border Classes="rule" Margin="0,20,0,0" />
+                            </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </Panel>
+            </StackPanel>
         </ScrollViewer>
+
+        <StackPanel IsVisible="{Binding NoTransfers}" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="400" Spacing="8" Margin="32">
+            <TextBlock Classes="heading" Text="{DynamicResource Str_NoTransfers}" TextAlignment="Center" />
+            <TextBlock Classes="dim" Text="{DynamicResource Str_NoTransfersHint}" TextAlignment="Center" />
+        </StackPanel>
     </Grid>
 </UserControl>

@@ -1,0 +1,38 @@
+<v:DialogWindow xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:LanBeam.Ui.Views"
+        xmlns:vm="using:LanBeam.Ui.ViewModels"
+        xmlns:c="using:LanBeam.Ui.Controls"
+        x:Class="LanBeam.Ui.Views.SendPickerWindow"
+        x:DataType="vm:MainViewModel">
+    <StackPanel Margin="28,40,28,24">
+        <TextBlock Classes="title" FontSize="20" Text="{DynamicResource Str_SendToWho}" />
+        <TextBlock x:Name="PathsText" Classes="dim" Margin="0,8,0,0" MaxHeight="76" TextTrimming="CharacterEllipsis" />
+
+        <ScrollViewer MaxHeight="340" Margin="0,18,0,0">
+            <ItemsControl ItemsSource="{Binding Devices}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DeviceItemViewModel">
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,10" Margin="0,0,0,8" Click="Send_Click">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <c:AvatarView Width="38" Height="38" Image="{Binding AvatarImage}" Glyph="{Binding PresetIcon}" Fill="{Binding PresetBrush}" />
+                                <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                    <TextBlock Classes="strong" Text="{Binding Name}" />
+                                    <TextBlock Classes="dim" Text="{Binding BestLinkText}" />
+                                </StackPanel>
+                                <c:BeamView Grid.Column="2" IsSample="True" Lanes="{Binding BestLane}" Width="38" Height="16" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel IsVisible="{Binding NoDevices}" Spacing="6">
+            <TextBlock Classes="heading" Text="{DynamicResource Str_SearchingDevices}" />
+            <TextBlock Classes="dim" Text="{DynamicResource Str_SearchingDevicesHint}" />
+        </StackPanel>
+
+        <Button Content="{DynamicResource Str_Dismiss}" HorizontalAlignment="Right" MinWidth="96" Margin="0,16,0,0" Click="Cancel_Click" />
+    </StackPanel>
+</v:DialogWindow>
