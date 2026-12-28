@@ -1,3 +1,4 @@
+using LanBeam.Core.Network;
 using LanBeam.Core.Protocol;
 
 namespace LanBeam.Core.Settings;
@@ -13,6 +14,9 @@ public sealed class AppSettings
 
     /// <summary>Paralel veri akışı sayısı (1-8).</summary>
     public int StreamCount { get; set; } = 4;
+
+    /// <summary>Birden çok bağlantı varken hangi yolların kullanılacağı.</summary>
+    public PathMode PathMode { get; set; } = PathMode.Auto;
 
     /// <summary>Avatar seçimi: "preset:N" ya da "custom" (avatar.png). null = cihaz kimliğinden türetilir.</summary>
     public string? AvatarId { get; set; }

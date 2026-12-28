@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using LanBeam.Core.Discovery;
 using LanBeam.Core.Models;
+using LanBeam.Core.Network;
 using LanBeam.Core.Security;
 using LanBeam.Core.Settings;
 using LanBeam.Core.Transfer;
@@ -34,6 +35,16 @@ public sealed class LanBeamNode : IDisposable
 
     /// <summary>Yeni bir transfer (gönderim ya da alım) başladı; UI listesine eklenmeli.</summary>
     public event Action<TransferHandle>? TransferAdded;
+
+    /// <summary>Bu bilgisayardaki çalışan arayüzler.</summary>
+    public IReadOnlyList<LocalLink> Links { get; private set; } = [];
+
+    /// <summary>Arayüz takıldı, çıktı ya da adresi değişti (herhangi bir iş parçacığından).</summary>
+    public event Action? LinksChanged;
+
+    /// <summary>Bağlantı sorunlarını tarar; en önemlisi başta.</summary>
+    public Task<IReadOnlyList<DiagnosticItem>> DiagnoseAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<DiagnosticItem>>([]);
 
     public LanBeamNode(string? dataDirectory = null)
     {

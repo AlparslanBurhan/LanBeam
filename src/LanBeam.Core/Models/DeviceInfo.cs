@@ -1,3 +1,5 @@
+using LanBeam.Core.Network;
+
 namespace LanBeam.Core.Models;
 
 /// <summary>Ağda keşfedilen bir cihaz.</summary>
@@ -18,6 +20,9 @@ public sealed class DeviceInfo
     /// <summary>Avatar etiketi ("preset:N" ya da "img:HASH8"); eski sürümlerde null.</summary>
     public string? AvatarTag { get; set; }
 
+    /// <summary>Cihaza giden canlı yollar, en iyisi başta; Address ilk yolun adresidir.</summary>
+    public IReadOnlyList<DevicePath> Paths { get; set; } = [];
+
     public DateTimeOffset LastSeen { get; set; }
 
     public DeviceInfo Clone() => new()
@@ -28,6 +33,7 @@ public sealed class DeviceInfo
         Port = Port,
         CertFingerprint = CertFingerprint,
         AvatarTag = AvatarTag,
+        Paths = Paths,
         LastSeen = LastSeen,
     };
 }

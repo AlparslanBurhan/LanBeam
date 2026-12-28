@@ -1,3 +1,4 @@
+using LanBeam.Core.Network;
 using LanBeam.Core.Protocol;
 
 namespace LanBeam.Core.Transfer;
@@ -40,6 +41,9 @@ public sealed class TransferHandle
 
     /// <summary>Aynı gönderenden aynı içeriğin kimliği; alıcı UI'sı devam eden oturumu eskisinin yerine koyar.</summary>
     public string? ContentKey { get; internal set; }
+
+    /// <summary>Kullanılan yollar ve payları; bağlanana kadar boş. Liste değişmez, yenisi atanır.</summary>
+    public IReadOnlyList<TransferLane> Lanes { get; internal set; } = [];
 
     public TransferState State { get; private set; } = TransferState.Connecting;
     public string? FailureReason { get; private set; }
