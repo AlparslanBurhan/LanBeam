@@ -31,7 +31,7 @@ Open LanBeam on both computers and they find each other. Drop a file or a folder
 
 LanBeam uses the fastest path and adds a second one when it brings meaningful speed. You can also hold it to the fastest path, or use them all at once. Using several paths together needs 0.5.0 on both computers. If only one path was in use when it dropped, expect a few seconds of reconnecting.
 
-USB4 support is new in 0.5.0 and has not been tried with a real cable yet, so there are no speed figures here.
+**Tried with a real cable:** a 101 GB game folder went from an Apple silicon Mac to a Windows 11 PC over a 20 Gb/s USB4 link in 5 minutes 26 seconds, about 310 MB/s on average. The receiving SSD set the pace; in short bursts the cable carried around 2 GB/s.
 
 ## Every computer in view
 
@@ -64,7 +64,7 @@ The selected computer stands across the water; others nearby are smaller lightho
 
 - **USB 3 cable.** A plain USB 3 cable cannot link two computers, because each one expects to be the host. You need a USB4 or Thunderbolt port on both and a cable made for it. Without one, use the same network, or a USB-Ethernet adapter.
 - **Cable plugged in while the Mac was locked.** macOS keeps it off, and unlocking later is not enough. Unlock the Mac, unplug the cable, plug it back in, and choose Allow if it asks.
-- **Windows can send but not receive.** The firewall rule is missing, or Windows treats the network as Public. A USB4 cable can count as Public too. Troubleshoot can fix both.
+- **Windows can send but not receive.** The firewall rule is missing, or Windows treats the network as Public. Troubleshoot can fix both. If you added the rule before 0.5.1, renew it once so it also covers a USB4 cable: **Settings → Repair firewall rule**.
 - **The Mac sees nobody.** Allow LanBeam under **Privacy & Security → Local Network**.
 - **Same Wi-Fi, still nothing.** Guest networks often keep devices apart, and a VPN can too.
 

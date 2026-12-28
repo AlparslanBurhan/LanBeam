@@ -31,7 +31,7 @@ LanBeam'i iki bilgisayarda da açın, birbirlerini bulurlar. Dosya ya da klasör
 
 LanBeam en hızlı yolu kullanır, belirgin hız katacaksa ikinci yolu da ekler. İsterseniz yalnız en hızlı yolu ya da hepsini birden seçebilirsiniz. Birden çok yolun birlikte kullanılması için iki bilgisayarda da 0.5.0 gerekir. Kopan yol kullanılan tek yolsa yeniden bağlanmak birkaç saniye sürer.
 
-USB4 desteği 0.5.0 ile geldi ve henüz gerçek bir kabloyla denenmedi; bu yüzden burada hız değeri yok.
+**Gerçek kabloyla denendi:** 101 GB'lık bir oyun klasörü, Apple silicon bir Mac'ten Windows 11 bilgisayara 20 Gb/s USB4 bağlantıyla 5 dakika 26 saniyede geçti; ortalama yaklaşık 310 MB/sn. Hızı alıcının SSD'si belirledi; kablo kısa sürelerle 2 GB/sn dolayına çıktı.
 
 ## Bütün bilgisayarlar göz önünde
 
@@ -64,7 +64,7 @@ Seçili bilgisayar karşı kıyıda durur; yakındaki diğerleri tepelerde küç
 
 - **USB 3 kablosu.** Düz USB 3 kablosu iki bilgisayarı birbirine bağlamaz, çünkü ikisi de yöneten uç olmak ister. İki bilgisayarda da USB4 ya da Thunderbolt girişi ve buna uygun kablo gerekir. Yoksa aynı ağı ya da USB-Ethernet adaptörünü kullanın.
 - **Kablo Mac kilitliyken takıldı.** macOS kabloyu kapalı tutar, kilidi sonradan açmak yetmez. Mac'in kilidini açın, kabloyu çıkarıp yeniden takın, sorarsa izin verin.
-- **Windows gönderiyor ama alamıyor.** Güvenlik duvarı kuralı eksiktir ya da Windows ağı «Genel» sayıyordur. USB4 kablosu da «Genel» sayılabilir. Sorun gider ikisini de düzeltebilir.
+- **Windows gönderiyor ama alamıyor.** Güvenlik duvarı kuralı eksiktir ya da Windows ağı «Genel» sayıyordur. Sorun gider ikisini de düzeltebilir. Kuralı 0.5.1'den önce eklediyseniz USB4 kablosunu da kapsaması için bir kez yenileyin: **Ayarlar → Güvenlik duvarı kuralını onar**.
 - **Mac kimseyi görmüyor.** **Gizlilik ve Güvenlik → Yerel Ağ** listesinde LanBeam'e izin verin.
 - **Aynı Wi-Fi, yine de görünmüyor.** Misafir ağları cihazları çoğu zaman birbirinden ayırır; VPN de aynısını yapabilir.
 
