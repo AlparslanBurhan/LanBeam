@@ -3,53 +3,59 @@
         xmlns:c="using:LanBeam.Ui.Controls">
 
     <Styles.Resources>
-        <!-- Fluent onay kutusunun işareti beyazdır; açık vurgu renginde okunması için koyulaştırılır. -->
-        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#0F181E" />
-        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#0F181E" />
-        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#0F181E" />
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#5C7685" />
-        <SolidColorBrush x:Key="TextControlBackground" Color="#0F181E" />
-        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#0F181E" />
-        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#0F181E" />
-        <SolidColorBrush x:Key="TextControlBorderBrush" Color="#5C7685" />
+        <!-- Fluent denetimleri toprağın renkleriyle: açık vurgu üstünde işaret koyu, alanlar zeminle aynı. -->
+        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#1D1A10" />
+        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#1D1A10" />
+        <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#1D1A10" />
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#78969B" />
+        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+        <SolidColorBrush x:Key="TextControlBorderBrush" Color="#6C8793" />
         <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#3F6275" />
-        <SolidColorBrush x:Key="ComboBoxBackground" Color="#0F181E" />
-        <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#5C7685" />
-        <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1F2E37" />
-        <SolidColorBrush x:Key="ToolTipBackground" Color="#293B46" />
-        <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#5C7685" />
-        <SolidColorBrush x:Key="SliderTrackFill" Color="#5C7685" />
+        <SolidColorBrush x:Key="ToolTipBackground" Color="#1D4052" />
+        <SolidColorBrush x:Key="ToolTipForeground" Color="#FDF3E1" />
+        <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#6C8793" />
+        <SolidColorBrush x:Key="SliderTrackFill" Color="#6C8793" />
     </Styles.Resources>
 
     <Style Selector="Window">
-        <Setter Property="Background" Value="{StaticResource Ground}" />
-        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="Background" Value="{DynamicResource Ground}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
         <Setter Property="FontFamily" Value="fonts:Inter#Inter, $Default" />
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="15" />
     </Style>
 
     <Style Selector="TextBlock">
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.title">
-        <Setter Property="FontSize" Value="24" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="LetterSpacing" Value="-0.4" />
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="LetterSpacing" Value="-0.5" />
     </Style>
     <Style Selector="TextBlock.heading">
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="22" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="-0.4" />
     </Style>
     <Style Selector="TextBlock.strong">
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="TextBlock.dim">
-        <Setter Property="Foreground" Value="{StaticResource InkDim}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource InkDim}" />
+        <Setter Property="FontSize" Value="13.5" />
         <Setter Property="LineHeight" Value="19" />
+    </Style>
+    <Style Selector="TextBlock.warn">
+        <Setter Property="Foreground" Value="{DynamicResource Warning}" />
     </Style>
     <Style Selector="TextBlock.num">
         <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+    <Style Selector="TextBlock.oneline">
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
     <!-- Çizgi simge: 16x16 tuval, rengi kapsayan metinden alır. -->
@@ -63,55 +69,87 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <Style Selector=":is(Control):focus-visible">
+        <Setter Property="FocusAdorner">
+            <FocusAdornerTemplate>
+                <Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="10" Margin="-4" />
+            </FocusAdornerTemplate>
+        </Setter>
+    </Style>
+
+    <!-- Düğme: kenarlı hap; birincisi fener ışığı renginde. -->
     <Style Selector="Button">
-        <Setter Property="Padding" Value="16,9" />
-        <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Background" Value="{StaticResource Raised}" />
-        <Setter Property="Foreground" Value="{StaticResource Ink}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Line}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="MinHeight" Value="46" />
+        <Setter Property="Padding" Value="22,0" />
+        <Setter Property="CornerRadius" Value="23" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource RaisedHover}" />
-            <Setter Property="Foreground" Value="{StaticResource Ink}" />
-            <Setter Property="BorderBrush" Value="{StaticResource LineStrong}" />
+            <Setter Property="Background" Value="{DynamicResource Raised}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
         </Style>
         <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource Line}" />
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
         </Style>
         <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource Surface}" />
-            <Setter Property="Foreground" Value="#7E929E" />
-            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource LineStrong}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
         </Style>
     </Style>
     <Style Selector="Button.primary">
-        <Setter Property="Background" Value="{StaticResource Paper}" />
-        <Setter Property="Foreground" Value="{StaticResource OnPaper}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Paper}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+        <Setter Property="BorderThickness" Value="0" />
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource PaperHover}" />
-            <Setter Property="Foreground" Value="{StaticResource OnPaper}" />
-            <Setter Property="BorderBrush" Value="{StaticResource PaperHover}" />
+            <Setter Property="Background" Value="{DynamicResource AccentHover}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
         </Style>
         <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#C9D7DE" />
+            <Setter Property="Background" Value="#E9B65F" />
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Raised}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkDim}" />
         </Style>
     </Style>
-    <Style Selector="Button.tool">
-        <Setter Property="Padding" Value="9" />
+    <!-- Satır içi küçük düğme. -->
+    <Style Selector="Button.small">
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Padding" Value="18,0" />
+        <Setter Property="CornerRadius" Value="20" />
+    </Style>
+    <!-- Çerçevesiz: sahnedeki adlar, liste satırları, kaldır simgesi. -->
+    <Style Selector="Button.bare">
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="MinWidth" Value="40" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.sky:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.sky:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+    </Style>
+    <Style Selector="Button.sky:pointerover TextBlock">
+        <Setter Property="TextDecorations" Value="Underline" />
     </Style>
 
-    <Style Selector="TextBox, ComboBox">
-        <Setter Property="CornerRadius" Value="8" />
+    <Style Selector="TextBox">
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
         <Setter Property="Padding" Value="10,0,0,0" />
+        <Setter Property="MinHeight" Value="40" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
@@ -120,10 +158,10 @@
     </Style>
     <Style Selector="Border.rule">
         <Setter Property="Height" Value="1" />
-        <Setter Property="Background" Value="{StaticResource Line}" />
+        <Setter Property="Background" Value="{DynamicResource Line}" />
     </Style>
 
-    <!-- Üst gezinme: seçili başlığın altında kısa ışık çizgisi. -->
+    <!-- Üst gezinme: rengi gökyüzünden toprağa inerken MainWindow değiştirir. -->
     <Style Selector="ListBox.nav">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="0" />
@@ -133,84 +171,55 @@
     </Style>
     <Style Selector="ListBox.nav > ListBoxItem">
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Margin" Value="0" />
+        <Setter Property="MinHeight" Value="40" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel Background="Transparent">
                     <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}"
-                                      Foreground="{StaticResource InkDim}" FontWeight="Medium"
+                                      Foreground="{DynamicResource HeaderDim}" FontWeight="Medium"
                                       Margin="13,0" VerticalAlignment="Center" />
-                    <Border x:Name="Mark" Height="2" CornerRadius="1" Margin="13,0,13,9" VerticalAlignment="Bottom" />
+                    <Border x:Name="Mark" Height="2" Margin="13,0" VerticalAlignment="Bottom" />
                 </Panel>
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover /template/ ContentPresenter#Label">
-            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="Foreground" Value="{DynamicResource HeaderInk}" />
         </Style>
         <Style Selector="^:selected /template/ ContentPresenter#Label">
-            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="Foreground" Value="{DynamicResource HeaderInk}" />
         </Style>
         <Style Selector="^:selected /template/ Border#Mark">
-            <Setter Property="Background" Value="{StaticResource Ink}" />
+            <Setter Property="Background" Value="{DynamicResource HeaderInk}" />
         </Style>
     </Style>
 
-    <!-- Cihaz şeridi -->
-    <Style Selector="ListBox.dock">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Padding" Value="0" />
+    <!-- Yan yana seçenekler: açık hap seçili olandır. -->
+    <Style Selector="Border.seg">
+        <Setter Property="Background" Value="{DynamicResource Surface}" />
+        <Setter Property="CornerRadius" Value="23" />
+        <Setter Property="Padding" Value="3" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
-    <Style Selector="ListBox.dock > ListBoxItem">
-        <Setter Property="Padding" Value="10,8,16,8" />
-        <Setter Property="CornerRadius" Value="10" />
-        <Setter Property="Margin" Value="0,0,8,0" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{StaticResource Line}" />
-        <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource Surface}" />
-            <Setter Property="Foreground" Value="{StaticResource Ink}" />
-        </Style>
-        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource Raised}" />
-        </Style>
-        <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource Raised}" />
-            <Setter Property="BorderBrush" Value="{StaticResource InkDim}" />
-        </Style>
-    </Style>
-
-    <Style Selector="ListBox.dock > ListBoxItem.target /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource RaisedHover}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Paper}" />
-    </Style>
-
-    <!-- Üç seçenekten biri (yol modu) -->
-    <Style Selector="RadioButton.choice">
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Style Selector="Border.seg RadioButton">
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Foreground" Value="{DynamicResource InkDim}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Border x:Name="Box" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
-                        BorderThickness="1" CornerRadius="10" Padding="16,14">
-                    <Grid ColumnDefinitions="Auto,*">
-                        <Border Width="16" Height="16" CornerRadius="8" BorderThickness="1.5" Margin="0,1,10,0"
-                                BorderBrush="{StaticResource InkDim}" VerticalAlignment="Top">
-                            <Border x:Name="Dot" Width="8" Height="8" CornerRadius="4" />
-                        </Border>
-                        <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" Foreground="{StaticResource Ink}" />
-                    </Grid>
+                <Border x:Name="Box" Background="Transparent" CornerRadius="20" Padding="16,0">
+                    <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}" VerticalAlignment="Center"
+                                      Foreground="{TemplateBinding Foreground}" />
                 </Border>
             </ControlTemplate>
         </Setter>
-        <Style Selector="^:pointerover /template/ Border#Box">
-            <Setter Property="Background" Value="{StaticResource Raised}" />
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        </Style>
+        <Style Selector="^:checked">
+            <Setter Property="Foreground" Value="#0A1D29" />
         </Style>
         <Style Selector="^:checked /template/ Border#Box">
-            <Setter Property="BorderBrush" Value="{StaticResource InkDim}" />
-            <Setter Property="Background" Value="{StaticResource Raised}" />
-        </Style>
-        <Style Selector="^:checked /template/ Border#Dot">
-            <Setter Property="Background" Value="{StaticResource Ink}" />
+            <Setter Property="Background" Value="{DynamicResource Ink}" />
         </Style>
     </Style>
 </Styles>

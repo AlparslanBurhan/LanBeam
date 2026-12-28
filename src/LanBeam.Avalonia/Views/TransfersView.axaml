@@ -6,75 +6,78 @@
              x:DataType="vm:MainViewModel">
     <Grid>
         <ScrollViewer Classes="page">
-            <StackPanel MaxWidth="860" Margin="32,20,32,32">
-                <Grid ColumnDefinitions="*,Auto" MinHeight="40">
+            <StackPanel MaxWidth="870" Margin="48,20,48,28">
+                <Grid ColumnDefinitions="*,Auto" MinHeight="48">
                     <TextBlock Classes="title" Text="{DynamicResource Str_TransfersTitle}" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Content="{DynamicResource Str_ClearFinished}" IsVisible="{Binding HasFinished}" Click="Clear_Click" />
+                    <Button Grid.Column="1" Classes="small" Content="{DynamicResource Str_ClearFinished}" IsVisible="{Binding HasFinished}" Click="Clear_Click" />
                 </Grid>
 
-                <ItemsControl ItemsSource="{Binding Transfers}" Margin="0,8,0,0">
+                <ItemsControl ItemsSource="{Binding Transfers}" Margin="0,10,0,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:TransferItemViewModel">
-                            <StackPanel>
-                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,20,0,0">
-                                    <Panel Margin="0,3,14,0" VerticalAlignment="Top">
-                                        <Path Classes="icon" Data="{StaticResource IconUp}" IsVisible="{Binding IsSend}" />
-                                        <Path Classes="icon" Data="{StaticResource IconDown}" IsVisible="{Binding !IsSend}" />
-                                    </Panel>
-                                    <StackPanel Grid.Column="1" Spacing="3">
-                                        <TextBlock Classes="heading" Text="{Binding Title}" />
-                                        <TextBlock Classes="dim" Text="{Binding PeerText}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="16,0,0,0">
-                                        <Button Content="{DynamicResource Str_Pause}" Command="{Binding PauseCommand}" IsVisible="{Binding CanPause}" />
-                                        <Button Classes="primary" Content="{DynamicResource Str_Resume}" Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}" />
-                                        <Button Content="{DynamicResource Str_Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding IsActive}" />
-                                        <Button Classes="tool" IsVisible="{Binding IsFinished}" Click="Remove_Click"
-                                                ToolTip.Tip="{DynamicResource Str_RemoveFromList}" AutomationProperties.Name="{DynamicResource Str_RemoveFromList}">
-                                            <Path Classes="icon" Data="{StaticResource IconClose}" />
-                                        </Button>
-                                    </StackPanel>
-                                </Grid>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,16,0,20">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="44,*,Auto" MinHeight="40">
+                                        <Panel VerticalAlignment="Center" HorizontalAlignment="Left" Margin="7,0,0,0">
+                                            <Path Classes="icon" Data="{StaticResource IconUp}" IsVisible="{Binding IsSend}" />
+                                            <Path Classes="icon" Data="{StaticResource IconDown}" IsVisible="{Binding !IsSend}" />
+                                        </Panel>
+                                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                            <TextBlock Classes="strong oneline" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" />
+                                            <TextBlock Classes="dim oneline" Text="{Binding PeerText}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" Margin="16,0,0,0" VerticalAlignment="Center">
+                                            <Button Classes="small" Content="{DynamicResource Str_Pause}" Command="{Binding PauseCommand}" IsVisible="{Binding CanPause}" />
+                                            <Button Classes="small primary" Content="{DynamicResource Str_Resume}" Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}" />
+                                            <Button Classes="small" Content="{DynamicResource Str_Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding IsActive}" />
+                                            <Button Classes="bare" IsVisible="{Binding IsFinished}" Click="Remove_Click"
+                                                    ToolTip.Tip="{DynamicResource Str_RemoveFromList}" AutomationProperties.Name="{DynamicResource Str_RemoveFromList}">
+                                                <Path Classes="icon" Data="{StaticResource IconClose}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
 
-                                <c:SegmentBar Segments="{Binding Segments}" Track="{StaticResource Line}" Height="10" Margin="30,14,0,0" />
+                                    <StackPanel Margin="44,14,0,0" Spacing="10">
+                                        <c:SegmentBar Segments="{Binding Segments}" Track="{DynamicResource Track}" Height="8" />
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsMoving}">
+                                                <TextBlock Classes="num strong" Text="{Binding SpeedText}" />
+                                                <TextBlock Classes="num" Foreground="{DynamicResource InkDim}" Text="{Binding EtaText}" />
+                                            </StackPanel>
+                                            <TextBlock Classes="num" Classes.warn="{Binding IsFailed}" Text="{Binding StateText}" IsVisible="{Binding !IsMoving}" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
+                                                <TextBlock Classes="num" Foreground="{DynamicResource InkDim}" Text="{Binding BytesText}" />
+                                                <TextBlock Classes="num strong" Text="{Binding PercentText}" />
+                                            </StackPanel>
+                                        </Grid>
 
-                                <Grid ColumnDefinitions="*,Auto" Margin="30,10,0,0">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Path Classes="icon" Data="{StaticResource IconCheck}" Stroke="{StaticResource Good}" IsVisible="{Binding IsCompleted}" />
-                                        <Path Classes="icon" Data="{StaticResource IconProblem}" Stroke="{StaticResource Problem}" IsVisible="{Binding IsFailed}" />
-                                        <TextBlock Classes="num strong" Text="{Binding SpeedText}" IsVisible="{Binding IsMoving}" />
-                                        <TextBlock Classes="num" Text="{Binding StateText}" IsVisible="{Binding !IsMoving}" MaxWidth="460" />
-                                        <TextBlock Classes="dim num" Text="{Binding EtaText}" IsVisible="{Binding IsMoving}" VerticalAlignment="Center" />
+                                        <!-- Hangi yoldan ne kadar -->
+                                        <ItemsControl ItemsSource="{Binding Lanes}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:LaneRow">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,4">
+                                                        <c:LaneGlyph Kind="{Binding Kind}" Margin="0,0,14,0" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" />
+                                                        <TextBlock Grid.Column="2" Classes="num" Foreground="{DynamicResource InkDim}" Text="{Binding Detail}" />
+                                                        <TextBlock Grid.Column="3" MinWidth="100" Margin="12,0,0,0" Classes="num strong" Classes.warn="{Binding IsDown}" Text="{Binding Value}" TextAlignment="Right" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
-                                        <TextBlock Classes="dim num" Text="{Binding BytesText}" VerticalAlignment="Center" />
-                                        <TextBlock Classes="num strong" Text="{Binding PercentText}" />
-                                    </StackPanel>
-                                </Grid>
-
-                                <!-- Hangi yoldan ne kadar -->
-                                <ItemsControl ItemsSource="{Binding Lanes}" Margin="30,8,0,0">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:LaneRow">
-                                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
-                                                <c:SampleBeam Lane="{Binding Sample}" Margin="0,0,12,0" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Name}" />
-                                                <TextBlock Grid.Column="2" Classes="dim num" Text="{Binding Detail}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <Border Classes="rule" Margin="0,20,0,0" />
-                            </StackPanel>
+                                </StackPanel>
+                            </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,16" IsVisible="{Binding NoTransfers}">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="strong" Text="{DynamicResource Str_NoTransfers}" />
+                        <TextBlock Classes="dim" Text="{DynamicResource Str_NoTransfersHint}" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
-
-        <StackPanel IsVisible="{Binding NoTransfers}" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="400" Spacing="8" Margin="32">
-            <TextBlock Classes="heading" Text="{DynamicResource Str_NoTransfers}" TextAlignment="Center" />
-            <TextBlock Classes="dim" Text="{DynamicResource Str_NoTransfersHint}" TextAlignment="Center" />
-        </StackPanel>
     </Grid>
 </UserControl>

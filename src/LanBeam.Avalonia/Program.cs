@@ -1,5 +1,6 @@
 using Avalonia;
 using LanBeam.Ui.Services.Windows;
+using LanBeam.Ui.Session;
 
 namespace LanBeam.Ui;
 
@@ -21,7 +22,7 @@ public sealed record LaunchOptions(string? DataDir, string[] SendPaths, bool Tra
                 case "--tray": tray = true; break;
                 case "--lang" when hasValue: language = args[++i]; break;
                 case "--demo":
-                    demo = hasValue && !args[i + 1].StartsWith("--") ? args[++i] : "usb4";
+                    demo = hasValue && !args[i + 1].StartsWith("--") ? args[++i] : DemoSession.Scenarios[0];
                     break;
             }
         }

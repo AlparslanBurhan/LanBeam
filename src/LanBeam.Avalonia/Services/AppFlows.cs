@@ -31,8 +31,12 @@ public static class AppFlows
         if (paths.Count == 0) return;
         App.Session.Send(device, paths);
         // Sağ tıkla gönderimde pencere gizli: ilerleme ve Duraklat düğmesi görünsün.
-        App.Instance.ShowMainWindow(Section.Transfers);
+        ShowTransferWith(device.DeviceId);
     }
+
+    /// <summary>Aktarım sahnedeki cihazlaysa Gönder ekranı, başka cihazlaysa Aktarımlar açılır.</summary>
+    public static void ShowTransferWith(string deviceId) => App.Instance.ShowMainWindow(
+        App.MainVm.SelectedDevice?.DeviceId == deviceId ? Section.Send : Section.Transfers);
 
     public static string[] LocalPaths(IEnumerable<IStorageItem> items) =>
         [.. items.Select(i => i.TryGetLocalPath()).OfType<string>().Where(p => p.Length > 0)];

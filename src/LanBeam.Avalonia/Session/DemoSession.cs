@@ -5,6 +5,7 @@ using LanBeam.Core.Network;
 using LanBeam.Core.Protocol;
 using LanBeam.Core.Transfer;
 using LanBeam.Ui.Localization;
+using LanBeam.Ui.Services;
 
 namespace LanBeam.Ui.Session;
 
@@ -14,9 +15,10 @@ namespace LanBeam.Ui.Session;
 /// </summary>
 public sealed class DemoSession : ILanSession
 {
-    public static readonly string[] Scenarios = ["usb4", "dual", "wifi", "dropped", "empty"];
+    public static readonly string[] Scenarios =
+        ["find", "devices", "switch", "transfer", "drop", "receive", "several", "silent", "lost", "fail", "empty"];
 
-    private const string StudioId = "demo-studio", LaptopId = "demo-laptop", MiniId = "demo-mini";
+    private const string StudioId = "demo-studio", LaptopId = "demo-laptop", MiniId = "demo-mini", OfficeId = "demo-office";
 
     private static readonly LocalLink Usb4 = new("demo-usb4", "Ethernet 3", "USB4(TM) P2P Network Adapter",
         LinkKind.Usb4, "169.254.18.7", 16, 20_000_000_000);
@@ -34,6 +36,12 @@ public sealed class DemoSession : ILanSession
     private readonly List<string> _deviceIds = [];
     private readonly List<DemoTransfer> _transfers = [];
     private readonly DispatcherTimer _clock;
+    /// <summary>Senaryonun sıradaki olayları: başlangıçtan beri geçen saniye ve yapılacak iş.</summary>
+    private readonly Queue<(double At, Action Do)> _steps = new();
+    private double _elapsed;
+
+    /// <summary>Demo hareketi göstermek içindir: sistemde animasyon kapalı olsa da açık başlar. Diske yazılmaz.</summary>
+    public UiSettings Look { get; } = new() { Motion = MotionMode.On };
 
     public DemoSession(string scenario, string? language)
     {
@@ -43,7 +51,7 @@ public sealed class DemoSession : ILanSession
         // Görüntülerde gerçek makine ya da kullanıcı adı geçmesin.
         if (language is not null) s.Language = language;
         Loc.Apply(Loc.Resolve(s.Language));
-        s.DeviceName = T("Masaüstü", "Desktop");
+        s.DeviceName = "Atlas";
         s.DownloadFolder = OperatingSystem.IsWindows() ? T(@"D:\Gelenler", @"D:\Received") : "/Users/Shared/LanBeam";
         s.AlwaysAskDestination = false;
         s.PathMode = PathMode.Auto;
@@ -51,10 +59,13 @@ public sealed class DemoSession : ILanSession
         Node.Settings.Save();
         Node.RefreshAvatar();
         Node.TrustedDevices.AddOrUpdate(StudioId, T("Stüdyo", "Studio"), new string('A', 64));
-        Node.TrustedDevices.AddOrUpdate(MiniId, T("Salon", "Living room"), new string('C', 64));
+        Node.TrustedDevices.AddOrUpdate(LaptopId, T("Dizüstü", "Laptop"), new string('B', 64));
+        Node.TrustedDevices.AddOrUpdate(OfficeId, T("Ofis", "Office"), new string('D', 64));
+        Node.TrustedDevices.Remove(MiniId);
 
         Scenario = scenario == "stress" || Scenarios.Contains(scenario) ? scenario : Scenarios[0];
         _clock = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Advance(0.25));
+        _clock.Stop(); // bu kurucu zamanlayıcıyı hemen başlatır
     }
 
     public LanBeamNode Node { get; }
@@ -79,59 +90,126 @@ public sealed class DemoSession : ILanSession
         _transfers.Clear();
         foreach (string id in _deviceIds) DeviceLost?.Invoke(id);
         _deviceIds.Clear();
+        _steps.Clear();
+        _elapsed = 0;
 
         Links = scenario switch
         {
-            "usb4" => [Usb4, WiFi, Vpn],
-            "dual" => [Usb4, Lan, Vpn],
-            "dropped" => [Lan, WiFi],
             "empty" => [Lan],
             "stress" => [Usb4, UsbNet, Lan, WiFi, Vpn],
-            _ => [WiFi],
+            _ => [Usb4, Lan, WiFi],
         };
         LinksChanged?.Invoke();
 
         switch (scenario)
         {
-            case "usb4":
-                Add(StudioId, T("Stüdyo", "Studio"), 'A', 3, On(Usb4, "169.254.93.4"), On(WiFi, "192.168.1.41"));
-                Add(LaptopId, T("Dizüstü", "Laptop"), 'B', 4, On(WiFi, "192.168.1.52"));
-                Add(MiniId, T("Salon", "Living room"), 'C', 5, On(WiFi, "192.168.1.60"));
+            case "find":
+                At(3, AddStudio);
                 break;
-            case "dual":
-                Add(StudioId, T("Stüdyo", "Studio"), 'A', 3, On(Usb4, "169.254.93.4"), On(Lan, "192.168.1.41"));
-                Add(LaptopId, T("Dizüstü", "Laptop"), 'B', 4, On(Lan, "192.168.1.52"));
-                Transfer(new DemoTransfer(TransferDirection.Send, T("Belgesel çekimleri", "Documentary footage"), T("Stüdyo", "Studio"), StudioId, 312, 186L << 30,
-                    [new(On(Usb4, "169.254.93.4"), 1_640L << 20), new(On(Lan, "192.168.1.41"), 262L << 20)], 0.62));
+            case "devices":
+                AddAll();
+                break;
+            case "switch":
+                AddAll();
+                At(3, () => Pick(LaptopId));
+                At(7, () => Pick(StudioId));
+                break;
+            case "transfer":
+                AddStudio();
+                DemoTransfer sent = Footage(14.6, 0, TransferState.Connecting);
+                At(3, () => Transfer(sent));
+                At(3.5, () => sent.Set(TransferState.WaitingApproval));
+                At(5, () => sent.Set(TransferState.Transferring));
+                break;
+            case "drop":
+                AddStudio();
+                DemoTransfer footage = Footage(240, 0.42);
+                Transfer(footage);
+                At(4, () => footage.Drop(0));
+                At(9, () => footage.Restore(0));
+                break;
+            case "receive":
+                AddStudio();
+                Transfer(new DemoTransfer(TransferDirection.Receive, T("Proje arşivi", "Project archive"), T("Stüdyo", "Studio"), StudioId, 4810, 240L << 30,
+                    [new(On(Usb4, "169.254.10.2"), 1_557L << 20)], 0.4));
+                break;
+            case "several":
+                AddAll();
+                DemoTransfer broken = Footage(240, 0.62);
+                broken.Drop(0);
                 Transfer(new DemoTransfer(TransferDirection.Receive, T("Sunum taslağı.key", "Pitch draft.key"), T("Dizüstü", "Laptop"), LaptopId, 1, 412L << 20,
-                    [new(On(Lan, "192.168.1.52"), 270L << 20)], 1));
+                    [new(On(WiFi, "192.168.1.52"), 78L << 20)], 1));
+                Transfer(new DemoTransfer(TransferDirection.Send, T("Fotoğraflar", "Photos"), T("Dizüstü", "Laptop"), LaptopId, 940, 21L << 30,
+                    [new(On(WiFi, "192.168.1.52"), 78L << 20)], 0.31));
+                Transfer(broken);
+                Pick(StudioId);
                 break;
-            case "wifi":
-                Add(LaptopId, T("Dizüstü", "Laptop"), 'B', 4, On(WiFi, "192.168.1.52"));
+            case "silent":
+                AddStudio();
+                At(3, () => Lose(StudioId));
+                At(11, AddStudio);
+                break;
+            case "lost":
+                AddMini();
+                At(3, () => Lose(MiniId));
+                break;
+            case "fail":
+                AddStudio();
+                DemoTransfer failing = Footage(240, 0.42);
+                Transfer(failing);
+                At(4, () => failing.Set(TransferState.Reconnecting, new TransferFailure(TransferFailureCode.ConnectionLost)));
+                At(8, () => failing.Set(TransferState.Failed, new TransferFailure(TransferFailureCode.PeerNotResponding)));
                 break;
             case "stress":
-                // Uzun adlar ve çok yol: yalnız görüntü üreticide, metinlerin sığdığını denetlemek için.
+                // Uzun adlar, çok yol ve çok cihaz: yalnız görüntü üreticide, metinlerin sığdığını denetlemek için.
                 string name = T("Muhasebe Departmanı Yedek Bilgisayarı 2", "Accounting Department Backup Computer 2");
-                DevicePath[] paths = [On(Usb4, "169.254.93.4"), On(UsbNet, "192.168.7.4"), On(Lan, "192.168.1.41"), On(WiFi, "192.168.1.42")];
+                DevicePath[] paths = [On(Usb4, "169.254.10.2"), On(UsbNet, "192.168.7.4"), On(Lan, "192.168.1.41"), On(WiFi, "192.168.1.42")];
                 Add(StudioId, name, 'A', 3, paths);
                 Add(LaptopId, "PAZARLAMA-DIZUSTU-0123456789", 'B', 4, On(WiFi, "192.168.1.52"));
                 Add(MiniId, name, 'C', 5, On(Lan, "192.168.1.60"));
+                Add("demo-4", "Toplantı Odası Büyük Ekran", 'E', 1, On(Lan, "192.168.1.61"));
+                Add("demo-5", "Kamera 2", 'F', 2, On(WiFi, "192.168.1.62"));
+                Add("demo-6", "Yedek", '0', 6, On(WiFi, "192.168.1.63"));
                 var many = new DemoTransfer(TransferDirection.Send, "2026-12_cok-uzun-bir-klasor-adi_son-surum_gercekten-son.tar.gz", name, StudioId, 1, 96L << 30,
                     [.. paths.Take(3).Select(p => new DemoLane(p, p.Local.SpeedBitsPerSecond / 13))], 0.4);
                 many.Drop(0);
                 Transfer(many);
                 break;
-            case "dropped":
-                Add(StudioId, T("Stüdyo", "Studio"), 'A', 3, On(Lan, "192.168.1.41"));
-                Add(LaptopId, T("Dizüstü", "Laptop"), 'B', 4, On(WiFi, "192.168.1.52"));
-                var broken = new DemoTransfer(TransferDirection.Receive, T("Proje arşivi", "Project archive"), T("Stüdyo", "Studio"), StudioId, 4810, 96L << 30,
-                    [new(On(Usb4, "169.254.93.4"), 1_600L << 20), new(On(Lan, "192.168.1.41"), 265L << 20)], 0.47);
-                broken.Drop(0);
-                Transfer(broken);
-                Transfer(new DemoTransfer(TransferDirection.Send, T("Fotoğraflar", "Photos"), T("Dizüstü", "Laptop"), LaptopId, 940, 21L << 30,
-                    [new(On(WiFi, "192.168.1.52"), 78L << 20)], 0.31, TransferState.Paused));
-                break;
         }
+    }
+
+    private void AddStudio() => Add(StudioId, T("Stüdyo", "Studio"), 'A', 3, On(Usb4, "169.254.10.2"), On(Lan, "192.168.1.41"));
+    private void AddMini() => Add(MiniId, T("Salon", "Living room"), 'C', 5, On(Lan, "192.168.1.60"));
+
+    private void AddAll()
+    {
+        AddStudio();
+        Add(LaptopId, T("Dizüstü", "Laptop"), 'B', 4, On(WiFi, "192.168.1.52"));
+        AddMini();
+    }
+
+    private static DemoTransfer Footage(double gigabytes, double done, TransferState state = TransferState.Transferring) => new(TransferDirection.Send,
+        T("Kapadokya çekimleri", "Cappadocia footage"), T("Stüdyo", "Studio"), StudioId, 312, (long)(gigabytes * (1L << 30)),
+        [new(On(Usb4, "169.254.10.2"), 1_536L << 20), new(On(Lan, "192.168.1.41"), 246L << 20)], done, state);
+
+    /// <summary>Görüntü üretici: sahnedeki aktarımı istenen duruma getirir.</summary>
+    internal void SetTransfer(TransferState state, TransferFailure? failure = null) => _transfers[^1].Set(state, failure);
+
+    public void Lose(string id)
+    {
+        _deviceIds.Remove(id);
+        DeviceLost?.Invoke(id);
+    }
+
+    private static void Pick(string id)
+    {
+        if (App.MainVm.Devices.FirstOrDefault(d => d.DeviceId == id) is { } device) App.MainVm.Pick(device);
+    }
+
+    private void At(double seconds, Action step)
+    {
+        _steps.Enqueue((seconds, step));
+        if (!Instant) _clock.Start();
     }
 
     public void Send(DeviceInfo device, IReadOnlyList<string> paths)
@@ -146,19 +224,17 @@ public sealed class DemoSession : ILanSession
         if (!Instant) await Task.Delay(700, ct);
         return Scenario switch
         {
-            "usb4" or "dual" =>
+            "stress" => AllProblems,
+            "silent" =>
+            [
+                new(DiagnosticCodes.NetworkPublic, DiagnosticSeverity.Problem, [Lan.Name], DiagnosticFix.SetNetworkPrivate, Lan.InterfaceId),
+                new(DiagnosticCodes.Usb4LinkNoDevice, DiagnosticSeverity.Warning, [Usb4.Name]),
+            ],
+            not "empty" =>
             [
                 new(DiagnosticCodes.Usb4SlowLink, DiagnosticSeverity.Info, [Usb4.Name, "20000000000"]),
-                new(DiagnosticCodes.LinkLocalConflict, DiagnosticSeverity.Info, [Vpn.Name]),
                 new(DiagnosticCodes.Usb4Ready, DiagnosticSeverity.Ok, [Usb4.Name, "20000000000"]),
             ],
-            "wifi" =>
-            [
-                new(DiagnosticCodes.NetworkPublic, DiagnosticSeverity.Problem, [WiFi.Name], DiagnosticFix.SetNetworkPrivate, WiFi.InterfaceId),
-                new(DiagnosticCodes.Usb4NoPeer, DiagnosticSeverity.Warning, []),
-                new(DiagnosticCodes.LinkReady, DiagnosticSeverity.Ok, [WiFi.Name, "1200000000"]),
-            ],
-            "dropped" => AllProblems,
             _ =>
             [
                 new(DiagnosticCodes.FirewallMissing, DiagnosticSeverity.Problem, [], DiagnosticFix.AddFirewallRule),
@@ -191,23 +267,29 @@ public sealed class DemoSession : ILanSession
 
     public static IncomingOffer SampleOffer() => new()
     {
-        Offer = new TransferOffer("demo", T("Belgesel çekimleri", "Documentary footage"), 186L << 30, 312, [], []),
+        Offer = new TransferOffer("demo", T("Kapadokya çekimleri", "Cappadocia footage"), 240L << 30, 312, [], []),
         SenderName = T("Stüdyo", "Studio"),
         SenderDeviceId = StudioId,
         SenderFingerprint = new string('A', 64),
     };
 
     public static PairingPrompt SamplePrompt(bool changed = false) =>
-        new() { Pin = "482915", PeerName = T("Dizüstü", "Laptop"), FingerprintChanged = changed };
+        new() { Pin = "482915", PeerName = T("Salon", "Living room"), FingerprintChanged = changed };
 
     public void RaiseOffer() => OfferReceived?.Invoke(SampleOffer());
     public void RaisePairing() => PairingStarted?.Invoke(SamplePrompt());
 
-    /// <summary>Sahte aktarımları ilerletir; görüntü üretici saniyeyi kendisi verir.</summary>
+    /// <summary>Senaryoyu ve sahte aktarımları ilerletir; görüntü üretici saniyeyi kendisi verir.</summary>
     public void Advance(double seconds)
     {
-        foreach (DemoTransfer t in _transfers) t.Advance(seconds);
-        if (_transfers.All(t => !t.CanCancel)) _clock.Stop();
+        _elapsed += seconds;
+        foreach (DemoTransfer t in _transfers.ToList()) t.Advance(seconds);
+        while (_steps.TryPeek(out var step) && step.At <= _elapsed)
+        {
+            _steps.Dequeue();
+            step.Do();
+        }
+        if (_steps.Count == 0 && _transfers.All(t => !t.CanCancel)) _clock.Stop();
     }
 
     private void Transfer(DemoTransfer transfer)
@@ -275,16 +357,18 @@ public sealed class DemoSession : ILanSession
         public int FileCount { get; }
         public long BytesTransferred => Math.Min(TotalBytes, _lanes.Sum(l => l.Bytes));
         public TransferState State { get; private set; }
-        public TransferFailure? Failure => null;
+        public TransferFailure? Failure { get; private set; }
         public IReadOnlyList<LaneShare> Lanes => [.. _lanes.Select(l => new LaneShare(l.Path, l.Bytes, l.IsUp))];
         public bool CanPause => Direction == TransferDirection.Send && State == TransferState.Transferring;
         public bool CanResume => Direction == TransferDirection.Send && State == TransferState.Paused;
-        public bool CanCancel => State is TransferState.Transferring or TransferState.Paused;
+        public bool CanCancel => State is not (TransferState.Completed or TransferState.Failed or TransferState.Rejected or TransferState.Cancelled) &&
+                                 !(Direction == TransferDirection.Receive && State == TransferState.Paused);
 
         public void Pause() => Set(TransferState.Paused);
         public void Resume() => Set(TransferState.Transferring);
         public void Cancel() { if (CanCancel) Set(TransferState.Cancelled); }
         public void Drop(int lane) => _lanes[lane].IsUp = false;
+        public void Restore(int lane) => _lanes[lane].IsUp = true;
 
         public void Advance(double seconds)
         {
@@ -295,9 +379,9 @@ public sealed class DemoSession : ILanSession
             if (BytesTransferred >= TotalBytes) Set(TransferState.Completed);
         }
 
-        private void Set(TransferState state)
+        public void Set(TransferState state, TransferFailure? failure = null)
         {
-            State = state;
+            (State, Failure) = (state, failure);
             Changed?.Invoke();
         }
     }

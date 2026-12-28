@@ -1,15 +1,13 @@
 using System.Collections.ObjectModel;
 using LanBeam.Core.Network;
-using LanBeam.Ui.Controls;
 using LanBeam.Ui.Localization;
 using LanBeam.Ui.Services;
 
 namespace LanBeam.Ui.ViewModels;
 
-public sealed record LinkRow(LinkKind Kind, string KindText, string Name, string Address, string Speed, string Devices, bool HasDevices)
-{
-    public BeamLane Sample => new(Kind);
-}
+/// <param name="Detail">Bu yolda görünen cihazlar ve bu bilgisayarın adresi.</param>
+/// <param name="Adapter">İşletim sistemindeki bağdaştırıcı adı; ipucunda gösterilir.</param>
+public sealed record LinkRow(LinkKind Kind, string KindText, string Detail, string Speed, string Adapter);
 
 public sealed record DiagnosticStep(string Number, string Text);
 
@@ -58,13 +56,16 @@ public sealed class DiagnosticRow
 /// <summary>Bağlantılar ekranı: çalışan arayüzler, yol modu ve sorun giderme.</summary>
 public sealed class LinksViewModel(MainViewModel main) : ObservableObject
 {
-    private bool _checking;
+    private bool _checking, _troubleshooting;
     private string _status = "";
     private IReadOnlyList<DiagnosticItem> _items = [];
     private CancellationTokenSource? _run;
 
     public ObservableCollection<LinkRow> Links { get; } = [];
     public ObservableCollection<DiagnosticRow> Results { get; } = [];
+    /// <summary>Sorun giderme açıldı; açılana kadar sayfada yalnız düğmesi durur.</summary>
+    public bool IsTroubleshooting { get => _troubleshooting; private set { Set(ref _troubleshooting, value); OnPropertyChanged(nameof(CheckText)); } }
+    public string CheckText => Loc.Get(IsTroubleshooting ? "Str_RunCheck" : "Str_OpenTroubleshoot");
     public bool NoLinks => Links.Count == 0;
 
     public bool IsChecking { get => _checking; private set { Set(ref _checking, value); OnPropertyChanged(nameof(CanCheck)); } }
@@ -86,10 +87,9 @@ public sealed class LinksViewModel(MainViewModel main) : ObservableObject
                 string[] names = [.. main.Devices
                     .Where(d => d.Paths.Any(p => p.Local.InterfaceId == l.InterfaceId)).Select(d => d.Name)];
                 return new LinkRow(l.Kind, Format.LinkName(l.Kind),
-                    l.Description.Length == 0 || l.Description == l.Name ? l.Name : $"{l.Name}  ·  {l.Description}",
-                    l.Address, Format.LinkSpeed(l.SpeedBitsPerSecond),
-                    names.Length > 0 ? Loc.Format("Str_LinkSeesFormat", string.Join(", ", names)) : Loc.Get("Str_LinkSeesNone"),
-                    names.Length > 0);
+                    $"{(names.Length > 0 ? string.Join(", ", names) : Loc.Get("Str_LinkSeesNone"))} · {l.Address}",
+                    Format.LinkSpeed(l.SpeedBitsPerSecond),
+                    l.Description.Length == 0 || l.Description == l.Name ? l.Name : $"{l.Name} · {l.Description}");
             })]);
         OnPropertyChanged(nameof(NoLinks));
         OnPropertyChanged(nameof(IsAuto));
@@ -100,13 +100,15 @@ public sealed class LinksViewModel(MainViewModel main) : ObservableObject
     public void RefreshTexts()
     {
         Refresh();
-        ShowResults();
+        OnPropertyChanged(nameof(CheckText));
+        if (IsTroubleshooting && !IsChecking) ShowResults();
     }
 
     public async Task CheckAsync()
     {
         _run?.Cancel();
         var run = _run = new CancellationTokenSource();
+        IsTroubleshooting = true;
         IsChecking = true;
         Status = Loc.Get("Str_Checking");
         try

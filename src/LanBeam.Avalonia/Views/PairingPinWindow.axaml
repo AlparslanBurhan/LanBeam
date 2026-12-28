@@ -3,16 +3,16 @@
         xmlns:v="using:LanBeam.Ui.Views"
         x:Class="LanBeam.Ui.Views.PairingPinWindow">
     <StackPanel Margin="28,40,28,28" Spacing="16">
-        <TextBlock Classes="title" FontSize="20" Text="{DynamicResource Str_PairingTitle}" />
+        <TextBlock Classes="heading" Text="{DynamicResource Str_PairingTitle}" />
 
-        <Border x:Name="ChangedPanel" IsVisible="False" BorderBrush="{StaticResource Warning}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+        <Border x:Name="ChangedPanel" IsVisible="False" BorderBrush="{DynamicResource Warning}" BorderThickness="1" CornerRadius="10" Padding="14,12">
             <Grid ColumnDefinitions="Auto,*">
-                <Path Classes="icon" Data="{StaticResource IconWarning}" Stroke="{StaticResource Warning}" VerticalAlignment="Top" Margin="0,2,12,0" />
+                <Path Classes="icon" Data="{StaticResource IconWarning}" Stroke="{DynamicResource Warning}" VerticalAlignment="Top" Margin="0,2,12,0" />
                 <TextBlock Grid.Column="1" Text="{DynamicResource Str_FingerprintChangedWarning}" LineHeight="20" />
             </Grid>
         </Border>
 
-        <TextBlock x:Name="InfoText" LineHeight="21" />
+        <TextBlock x:Name="InfoText" LineHeight="22" />
 
         <ItemsControl x:Name="Digits" HorizontalAlignment="Center" Margin="0,6">
             <ItemsControl.ItemsPanel>
@@ -20,8 +20,8 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                    <Border Width="50" Height="64" CornerRadius="10" Background="{StaticResource Paper}">
-                        <TextBlock Classes="num" Text="{Binding}" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource OnPaper}"
+                    <Border Width="50" Height="64" CornerRadius="10" Background="{DynamicResource Ink}">
+                        <TextBlock Classes="num" Text="{Binding}" FontSize="34" FontWeight="SemiBold" Foreground="#0A1D29"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </DataTemplate>

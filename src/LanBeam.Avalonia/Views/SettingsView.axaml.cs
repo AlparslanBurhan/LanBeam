@@ -44,7 +44,9 @@ public partial class SettingsView : UserControl
         TrayBox.IsChecked = Current.MinimizeToTray;
         // Demo gerçek kayıt defterini okumaz.
         AutoStartBox.IsChecked = OperatingSystem.IsWindows() && !App.Session.IsDemo && AutoStartHelper.IsEnabled();
-        LanguageBox.SelectedIndex = Loc.CurrentLanguage == "en" ? 1 : 0;
+        Choose(LanguageChoices, Loc.CurrentLanguage == "en" ? 1 : 0);
+        Choose(ThemeChoices, (int)Look.Settings.Theme);
+        Choose(MotionChoices, (int)Look.Settings.Motion);
         RefreshTrusted();
         RefreshAvatar();
         RefreshTexts();
@@ -87,12 +89,39 @@ public partial class SettingsView : UserControl
         if (!_loading) App.Node.Settings.Save();
     }
 
-    private void Language_Changed(object? sender, SelectionChangedEventArgs e)
+    // ----- Görünüm -----
+
+    private static void Choose(Panel choices, int index) => ((RadioButton)choices.Children[index]).IsChecked = true;
+
+    /// <summary>Yeni seçilen düğmenin sırası; olay eski düğme kapanırken de gelir, o zaman -1.</summary>
+    private int ChoiceOf(Panel choices, object? sender) =>
+        !_loading && sender is RadioButton { IsChecked: true } button ? choices.Children.IndexOf(button) : -1;
+
+    private void Language_Changed(object? sender, RoutedEventArgs e)
     {
-        if (_loading) return;
-        Current.Language = LanguageBox.SelectedIndex == 1 ? "en" : "tr";
+        int i = ChoiceOf(LanguageChoices, sender);
+        if (i < 0) return;
+        Current.Language = i == 1 ? "en" : "tr";
         Save();
         Loc.Apply(Current.Language);
+    }
+
+    private void Theme_Changed(object? sender, RoutedEventArgs e)
+    {
+        int i = ChoiceOf(ThemeChoices, sender);
+        if (i < 0) return;
+        Look.Settings.Theme = (ThemeMode)i;
+        Look.Settings.Save();
+        Look.Apply();
+    }
+
+    private void Motion_Changed(object? sender, RoutedEventArgs e)
+    {
+        int i = ChoiceOf(MotionChoices, sender);
+        if (i < 0) return;
+        Look.Settings.Motion = (MotionMode)i;
+        Look.Settings.Save();
+        Look.Apply();
     }
 
     // ----- Avatar -----

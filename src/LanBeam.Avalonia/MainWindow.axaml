@@ -2,27 +2,40 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LanBeam.Ui.ViewModels"
         xmlns:v="using:LanBeam.Ui.Views"
+        xmlns:s="using:LanBeam.Ui.Scene"
         x:Class="LanBeam.Ui.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="LanBeam"
         Width="1000" Height="660" MinWidth="760" MinHeight="500"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="48">
+        ExtendClientAreaTitleBarHeightHint="32">
 
-    <Grid RowDefinitions="48,*">
-        <Grid x:Name="TitleBar" ColumnDefinitions="Auto,Auto,*" Background="Transparent">
-            <TextBlock x:Name="Wordmark" Text="LanBeam" FontWeight="Bold" FontSize="15" LetterSpacing="-0.2"
-                       Margin="24,0,18,0" VerticalAlignment="Center" IsHitTestVisible="False" />
-            <ListBox x:Name="NavList" Grid.Column="1" Classes="nav" SelectionChanged="Nav_SelectionChanged">
+    <Window.Resources>
+        <!-- Üst çubuk gökyüzünden toprağa inerken renk değiştirir (SyncHeader). -->
+        <SolidColorBrush x:Key="HeaderInk" Color="#FDF3E1" />
+        <SolidColorBrush x:Key="HeaderDim" Color="#C3D2D6" />
+    </Window.Resources>
+
+    <Panel>
+        <s:SceneView x:Name="Scene" />
+        <v:StageView x:Name="Stage" />
+
+        <Panel x:Name="Pages" Margin="0,64,0,0" IsVisible="False">
+            <v:TransfersView x:Name="TransfersSection" IsVisible="False" />
+            <v:LinksView x:Name="LinksSection" IsVisible="False" />
+            <v:SettingsView x:Name="SettingsSection" IsVisible="False" />
+        </Panel>
+
+        <Grid x:Name="TitleBar" Height="64" VerticalAlignment="Top" ColumnDefinitions="Auto,*,Auto" Background="Transparent">
+            <TextBlock x:Name="Wordmark" Text="LanBeam" FontFamily="Georgia, fonts:Inter#Inter" FontWeight="Bold" FontSize="20" LetterSpacing="-0.3"
+                       Foreground="{DynamicResource HeaderInk}" Margin="24,0,18,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+            <ListBox x:Name="NavList" Grid.Column="2" Classes="nav" VerticalAlignment="Center" SelectionChanged="Nav_SelectionChanged">
                 <ListBoxItem><TextBlock Text="{DynamicResource Str_NavDevices}" /></ListBoxItem>
                 <ListBoxItem>
-                    <StackPanel Orientation="Horizontal" Spacing="7">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Text="{DynamicResource Str_NavTransfers}" />
-                        <Border IsVisible="{Binding HasActive}" Background="{StaticResource Raised}" CornerRadius="8"
-                                Padding="6,1" VerticalAlignment="Center">
-                            <TextBlock Classes="num" Text="{Binding ActiveCount}" FontSize="11" />
-                        </Border>
+                        <TextBlock Classes="num" Text="{Binding ActiveCount}" IsVisible="{Binding HasActive}" />
                     </StackPanel>
                 </ListBoxItem>
                 <ListBoxItem><TextBlock Text="{DynamicResource Str_NavLinks}" /></ListBoxItem>
@@ -30,15 +43,8 @@
             </ListBox>
         </Grid>
 
-        <Panel Grid.Row="1">
-            <v:DevicesView x:Name="DevicesSection" />
-            <v:TransfersView x:Name="TransfersSection" IsVisible="False" />
-            <v:LinksView x:Name="LinksSection" IsVisible="False" />
-            <v:SettingsView x:Name="SettingsSection" IsVisible="False" />
-        </Panel>
-
         <!-- Yalnız demo modunda -->
-        <StackPanel x:Name="DemoBar" Grid.Row="1" Orientation="Horizontal" Spacing="4" Margin="12"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False" />
-    </Grid>
+        <StackPanel x:Name="DemoBar" Orientation="Horizontal" Spacing="4" Margin="0,64,0,0"
+                    HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="False" />
+    </Panel>
 </Window>

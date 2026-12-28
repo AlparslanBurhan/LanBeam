@@ -12,6 +12,8 @@ public partial class IncomingOfferWindow : DialogWindow
 {
     private readonly IncomingOffer _offer;
     private bool _decided;
+    /// <summary>Bu aktarımın klasörü; null ise kabul edince sorulur.</summary>
+    private string? _destination;
 
     public IncomingOfferWindow() : this(DemoSession.SampleOffer()) { }
 
@@ -25,8 +27,8 @@ public partial class IncomingOfferWindow : DialogWindow
         DetailText.Text = Loc.Format("Str_OfferDetailFormat", Format.Bytes(offer.Offer.TotalBytes), offer.Offer.FileCount);
 
         var s = App.Node.Settings.Current;
-        DestinationText.Text = s.AlwaysAskDestination
-            ? Loc.Get("Str_WillAskFolder") : Loc.Format("Str_SaveToFormat", s.DownloadFolder);
+        _destination = s.AlwaysAskDestination ? null : s.DownloadFolder;
+        ShowDestination();
 
         DeviceItemViewModel? device = App.MainVm.Devices.FirstOrDefault(d => d.DeviceId == offer.SenderDeviceId);
         (Avatar.Glyph, Avatar.Fill) = AvatarPalette.ForDevice(device?.Device.AvatarTag, offer.SenderDeviceId);
@@ -37,17 +39,29 @@ public partial class IncomingOfferWindow : DialogWindow
         Attention.Play();
     }
 
+    private void ShowDestination()
+    {
+        DestinationText.Text = _destination ?? Loc.Get("Str_AskOnAccept");
+        Avalonia.Controls.ToolTip.SetTip(DestinationText, _destination);
+    }
+
+    /// <summary>Yalnız bu aktarımın klasörünü değiştirir; ayardaki klasör aynı kalır.</summary>
+    private async Task<bool> PickDestinationAsync()
+    {
+        string start = _destination ?? App.Node.Settings.Current.DownloadFolder;
+        if (await AppFlows.PickFolder(this, Loc.Get("Str_ChooseSaveFolder"), start) is not { } picked) return false;
+        _destination = picked;
+        ShowDestination();
+        return true;
+    }
+
+    private async void Change_Click(object? sender, RoutedEventArgs e) => await PickDestinationAsync();
+
     private async void Accept_Click(object? sender, RoutedEventArgs e)
     {
-        var s = App.Node.Settings.Current;
-        string destination = s.DownloadFolder;
-        if (s.AlwaysAskDestination)
-        {
-            // Seçim iptal: pencere açık kalsın, kullanıcı tekrar denesin ya da reddetsin.
-            if (await AppFlows.PickFolder(this, Loc.Get("Str_ChooseSaveFolder"), s.DownloadFolder) is not { } picked) return;
-            destination = picked;
-        }
-        if (_decided) return; // klasör seçilirken gönderen vazgeçti
+        // Seçim iptal: pencere açık kalsın, kullanıcı tekrar denesin ya da reddetsin.
+        if (_destination is null && !await PickDestinationAsync()) return;
+        if (_decided || _destination is not { } destination) return; // klasör seçilirken gönderen vazgeçti
 
         if (!App.Session.IsDemo)
         {
@@ -61,7 +75,8 @@ public partial class IncomingOfferWindow : DialogWindow
 
         _decided = true;
         _offer.Accept(destination);
-        App.Instance.ShowMainWindow(Section.Transfers);
+        App.MainVm.BringToStage(_offer.SenderDeviceId);
+        AppFlows.ShowTransferWith(_offer.SenderDeviceId);
         Close();
     }
 
