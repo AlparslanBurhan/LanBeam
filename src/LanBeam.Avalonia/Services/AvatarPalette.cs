@@ -1,13 +1,13 @@
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using LanBeam.Core.Models;
+using LanBeam.Ui.Controls;
 
 namespace LanBeam.Ui.Services;
 
 /// <summary>
 /// Hazır avatarlar: vektör (Material Design) ikon + renkli daire arka planı.
-/// Windows (WPF) Segoe MDL2 kullanıyor; macOS'ta o font yok. Emoji denendi ama Apple Color
-/// Emoji metrikleri daire içinde düzgün ortalanmıyordu; bu yüzden aynı düz görünümü veren
-/// vektör path'ler kullanılır — kesin sınırları olduğu için Viewbox içinde kusursuz ortalanır.
+/// Sıra ve renkler sabittir: karşı cihaz yalnız "preset:N" numarasını alır, 0.4.1 ile aynı simge görünmeli.
 /// </summary>
 public static class AvatarPalette
 {
@@ -47,5 +47,16 @@ public static class AvatarPalette
             return Get(preset);
         AvatarTags.TryGetPreset(AvatarTags.DefaultFor(deviceId), out int fallback);
         return Get(fallback);
+    }
+
+    /// <summary>Bu cihazın avatarını gösterir: özel fotoğraf varsa o, yoksa hazır simge.</summary>
+    public static void ShowSelf(AvatarView view)
+    {
+        string tag = App.Node.AvatarTag;
+        (view.Glyph, view.Fill) = ForDevice(tag, App.Node.Settings.Current.DeviceId);
+        view.Image = null;
+        if (!AvatarTags.IsImage(tag) || !File.Exists(App.Node.CustomAvatarPath)) return;
+        try { view.Image = new Bitmap(App.Node.CustomAvatarPath); }
+        catch (Exception) { } // okunamayan fotoğraf: hazır simge kalır
     }
 }

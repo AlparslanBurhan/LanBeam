@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LanBeam macOS .app paketleyici. macOS'ta .NET 8 SDK ile çalıştırın.
+# LanBeam macOS .app paketleyici. macOS'ta .NET 10 SDK ile çalıştırın.
 #
 #   ./build-macos.sh              # Apple Silicon (arm64)
 #   ./build-macos.sh osx-x64      # Intel Mac

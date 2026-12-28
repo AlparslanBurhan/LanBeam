@@ -1,26 +1,23 @@
-using System.Collections.Generic;
-using System.IO;
-using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using LanBeam.Core.Transfer;
 using LanBeam.Ui.Localization;
 using LanBeam.Ui.Services;
-using LanBeam.Core.Transfer;
+using LanBeam.Ui.Session;
+using LanBeam.Ui.ViewModels;
 
 namespace LanBeam.Ui.Views;
 
-public partial class IncomingOfferWindow : Window
+public partial class IncomingOfferWindow : DialogWindow
 {
-    private readonly IncomingOffer _offer = null!;
+    private readonly IncomingOffer _offer;
     private bool _decided;
 
-    public IncomingOfferWindow() => InitializeComponent();
+    public IncomingOfferWindow() : this(DemoSession.SampleOffer()) { }
 
-    public IncomingOfferWindow(IncomingOffer offer) : this()
+    public IncomingOfferWindow(IncomingOffer offer)
     {
-        Icon = App.LoadIcon();
+        InitializeComponent();
         _offer = offer;
 
         SenderText.Text = Loc.Format("Str_WantsToSendFormat", offer.SenderName);
@@ -29,47 +26,44 @@ public partial class IncomingOfferWindow : Window
 
         var s = App.Node.Settings.Current;
         DestinationText.Text = s.AlwaysAskDestination
-            ? Loc.Get("Str_WillAskFolder")
-            : Loc.Format("Str_SaveToFormat", s.DownloadFolder);
+            ? Loc.Get("Str_WillAskFolder") : Loc.Format("Str_SaveToFormat", s.DownloadFolder);
+
+        DeviceItemViewModel? device = App.MainVm.Devices.FirstOrDefault(d => d.DeviceId == offer.SenderDeviceId);
+        (Avatar.Glyph, Avatar.Fill) = AvatarPalette.ForDevice(device?.Device.AvatarTag, offer.SenderDeviceId);
+        Avatar.Image = device?.AvatarImage;
 
         offer.Revoked += () => Dispatcher.UIThread.Post(() => { _decided = true; Close(); });
         Closed += (_, _) => { if (!_decided) _offer.Reject(); };
+        Attention.Play();
     }
-
 
     private async void Accept_Click(object? sender, RoutedEventArgs e)
     {
         var s = App.Node.Settings.Current;
-        string destination;
-
+        string destination = s.DownloadFolder;
         if (s.AlwaysAskDestination)
         {
-            IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = Loc.Get("Str_ChooseSaveFolder"),
-            });
-            if (folders.Count == 0 || folders[0].Path.LocalPath is not { Length: > 0 } picked) return;
+            // Seçim iptal: pencere açık kalsın, kullanıcı tekrar denesin ya da reddetsin.
+            if (await AppFlows.PickFolder(this, Loc.Get("Str_ChooseSaveFolder"), s.DownloadFolder) is not { } picked) return;
             destination = picked;
         }
-        else destination = s.DownloadFolder;
+        if (_decided) return; // klasör seçilirken gönderen vazgeçti
 
-        try { Directory.CreateDirectory(destination); }
-        catch (System.Exception ex)
+        if (!App.Session.IsDemo)
         {
-            DestinationText.Text = Loc.Format("Str_FolderCreateFailedFormat", ex.Message);
-            return;
+            try { Directory.CreateDirectory(destination); }
+            catch (Exception ex)
+            {
+                await MessageWindow.ShowAsync("LanBeam", Loc.Format("Str_FolderCreateFailedFormat", ex.Message));
+                return;
+            }
         }
 
         _decided = true;
         _offer.Accept(destination);
-        (App.MainWindowInstance as MainWindow)?.ShowTransfers();
+        App.Instance.ShowMainWindow(Section.Transfers);
         Close();
     }
 
-    private void Reject_Click(object? sender, RoutedEventArgs e)
-    {
-        _decided = true;
-        _offer.Reject();
-        Close();
-    }
+    private void Reject_Click(object? sender, RoutedEventArgs e) => Close();
 }

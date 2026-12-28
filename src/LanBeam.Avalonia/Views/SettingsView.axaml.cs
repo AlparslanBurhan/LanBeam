@@ -1,91 +1,82 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Reflection;
-using System.Threading.Tasks;
+using System.Runtime.Versioning;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using LanBeam.Core.Settings;
+using LanBeam.Ui.Controls;
 using LanBeam.Ui.Localization;
 using LanBeam.Ui.Services;
-using LanBeam.Core.Models;
+using LanBeam.Ui.Services.Windows;
 
 namespace LanBeam.Ui.Views;
+
+public sealed record TrustedItem(string DeviceId, string Name, string Fingerprint);
 
 public partial class SettingsView : UserControl
 {
     private bool _loading = true;
 
-    private sealed record TrustedItem(string DeviceId, string Name, string FingerprintShort);
+    private static AppSettings Current => App.Node.Settings.Current;
 
     public SettingsView()
     {
         InitializeComponent();
-        Loaded += (_, _) =>
-        {
-            LoadFromSettings();
-            App.Node.TrustedDevices.Changed += OnTrustedChanged;
-            Loc.LanguageChanged += RefreshTexts;
-        };
-        Unloaded += (_, _) =>
-        {
-            App.Node.TrustedDevices.Changed -= OnTrustedChanged;
-            Loc.LanguageChanged -= RefreshTexts;
-        };
+        WindowsOnly.IsVisible = OperatingSystem.IsWindows();
+        BuildPresets();
+        LoadSettings();
+        App.Node.TrustedDevices.Changed += () => Dispatcher.UIThread.Post(RefreshTrusted);
+        Loc.LanguageChanged += RefreshTexts;
     }
 
-
-    private void LoadFromSettings()
+    private void LoadSettings()
     {
         _loading = true;
-        var s = App.Node.Settings.Current;
-
-        DeviceNameBox.Text = s.DeviceName;
-        DownloadFolderBox.Text = s.DownloadFolder;
-        AlwaysAskBox.IsChecked = s.AlwaysAskDestination;
-        StreamSlider.Value = s.StreamCount;
-        StreamCountText.Text = s.StreamCount.ToString();
-        PortBox.Text = s.TcpPort.ToString();
-        TrayBox.IsChecked = s.MinimizeToTray;
+        DeviceNameBox.Text = Current.DeviceName;
+        DownloadFolderBox.Text = Current.DownloadFolder;
+        AlwaysAskBox.IsChecked = Current.AlwaysAskDestination;
+        StreamSlider.Value = Current.StreamCount;
+        StreamCountText.Text = Current.StreamCount.ToString();
+        PortBox.Text = Current.TcpPort.ToString();
+        TrayBox.IsChecked = Current.MinimizeToTray;
+        // Demo gerçek kayıt defterini okumaz.
+        AutoStartBox.IsChecked = OperatingSystem.IsWindows() && !App.Session.IsDemo && AutoStartHelper.IsEnabled();
         LanguageBox.SelectedIndex = Loc.CurrentLanguage == "en" ? 1 : 0;
-
-        BuildPresetButtons();
-        UpdateAvatarPreview();
-        RefreshTrustedList();
+        RefreshTrusted();
+        RefreshAvatar();
         RefreshTexts();
         _loading = false;
     }
 
-    private void OnTrustedChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(RefreshTrustedList);
-
+    /// <summary>Kod tarafında kurulan metinler; gerisi DynamicResource ile kendiliğinden değişir.</summary>
     private void RefreshTexts()
     {
         Version? v = Assembly.GetExecutingAssembly().GetName().Version;
-        string ver = v is null ? "" : $"{v.Major}.{v.Minor}.{v.Build}";
-        // Veri klasörü yolu (ve %APPDATA% gibi token'lar) yalnızca Windows'ta anlamlı; macOS/Linux'ta gizle.
-        AboutText.Text = OperatingSystem.IsWindows()
-            ? Loc.Format("Str_AboutFormat", ver, FriendlyPath(App.Node.Settings.DataDirectory))
-            : Loc.Format("Str_AboutNoPath", ver);
+        AboutText.Text = Loc.Format("Str_AboutFormat", v is null ? "" : $"{v.Major}.{v.Minor}.{v.Build}");
+        DataFolderText.Text = Loc.Format("Str_DataFolderFormat", App.Session.IsDemo ? "%APPDATA%\\LanBeam" : FriendlyPath(App.Node.Settings.DataDirectory));
+        // %APPDATA% gibi adlar yalnız Windows'ta anlamlı.
+        DataFolderText.IsVisible = OperatingSystem.IsWindows();
         FingerprintText.Text = Loc.Format("Str_FingerprintFormat", App.Node.CertFingerprint);
+        foreach (Control preset in PresetPanel.Children) ToolTip.SetTip(preset, Loc.Get("Str_UseThisAvatar"));
+        RefreshContextMenuButton();
     }
 
+    /// <summary>Kullanıcı klasörü ön eklerini ortam değişkeni adlarıyla değiştirir (kullanıcı adını gizler).</summary>
     private static string FriendlyPath(string full)
     {
-        (Environment.SpecialFolder folder, string token)[] map =
+        (Environment.SpecialFolder Folder, string Token)[] map =
         [
             (Environment.SpecialFolder.ApplicationData, "%APPDATA%"),
             (Environment.SpecialFolder.LocalApplicationData, "%LOCALAPPDATA%"),
-            (Environment.SpecialFolder.UserProfile, "~"),
+            (Environment.SpecialFolder.UserProfile, "%USERPROFILE%"),
         ];
         foreach ((Environment.SpecialFolder folder, string token) in map)
         {
             string prefix = Environment.GetFolderPath(folder);
-            if (!string.IsNullOrEmpty(prefix) && full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            if (prefix.Length > 0 && full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 return token + full[prefix.Length..];
         }
         return full;
@@ -99,146 +90,96 @@ public partial class SettingsView : UserControl
     private void Language_Changed(object? sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
-        string lang = LanguageBox.SelectedIndex == 1 ? "en" : "tr";
-        App.Node.Settings.Current.Language = lang;
+        Current.Language = LanguageBox.SelectedIndex == 1 ? "en" : "tr";
         Save();
-        Loc.Apply(lang);
+        Loc.Apply(Current.Language);
     }
 
     // ----- Avatar -----
 
-    private void BuildPresetButtons()
+    private void BuildPresets()
     {
-        if (PresetPanel.Children.Count > 0) return;
         for (int i = 0; i < AvatarPalette.Count; i++)
         {
+            string id = $"preset:{i}";
             (Geometry icon, IBrush brush) = AvatarPalette.Get(i);
-            var button = new Button
-            {
-                Margin = new Avalonia.Thickness(0, 4, 8, 4),
-                Padding = new Avalonia.Thickness(0),
-                Background = Brushes.Transparent,
-                BorderThickness = new Avalonia.Thickness(0),
-                Tag = i,
-                Content = new Border
-                {
-                    Width = 40,
-                    Height = 40,
-                    CornerRadius = new Avalonia.CornerRadius(20),
-                    Background = brush,
-                    Child = new Viewbox
-                    {
-                        Width = 22,
-                        Height = 22,
-                        Stretch = Stretch.Uniform,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Child = new Canvas
-                        {
-                            Width = 24,
-                            Height = 24,
-                            Children = { new Avalonia.Controls.Shapes.Path { Data = icon, Fill = Brushes.White } },
-                        },
-                    },
-                },
-            };
-            button.Click += PresetButton_Click;
+            var button = new Button { Classes = { "preset" }, Tag = id, Content = new AvatarView { Width = 34, Height = 34, Glyph = icon, Fill = brush } };
+            button.Click += (_, _) => UseAvatar(id);
             PresetPanel.Children.Add(button);
         }
     }
 
-    private void PresetButton_Click(object? sender, RoutedEventArgs e)
+    private void UseAvatar(string id)
     {
-        if ((sender as Button)?.Tag is not int presetId) return;
-        App.Node.Settings.Current.AvatarId = $"preset:{presetId}";
+        Current.AvatarId = id;
         Save();
         App.Node.RefreshAvatar();
-        UpdateAvatarPreview();
+        RefreshAvatar();
+        App.RaiseAvatarChanged();
+    }
+
+    private void RefreshAvatar()
+    {
+        AvatarPalette.ShowSelf(AvatarPreview);
+        foreach (Control preset in PresetPanel.Children) preset.Classes.Set("chosen", Equals(preset.Tag, App.Node.AvatarTag));
     }
 
     private async void PickPhoto_Click(object? sender, RoutedEventArgs e)
     {
-        TopLevel? top = TopLevel.GetTopLevel(this);
-        if (top is null) return;
-        IReadOnlyList<IStorageFile> files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        if (TopLevel.GetTopLevel(this) is not { } top) return;
+        string[] paths = AppFlows.LocalPaths(await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = Loc.Get("Str_PickAvatar"),
-            AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("Image") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp"] }],
-        });
-        if (files.Count == 0 || files[0].Path.LocalPath is not { Length: > 0 } path) return;
+            FileTypeFilter = [new FilePickerFileType(Loc.Get("Str_Images"))
+            {
+                Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp"],
+                AppleUniformTypeIdentifiers = ["public.image"],
+            }],
+        }));
+        if (paths.Length == 0) return;
 
         try
         {
-            byte[] png = AvatarImageHelper.ProcessToSquarePng(path);
-            File.WriteAllBytes(App.Node.CustomAvatarPath, png);
-            App.Node.Settings.Current.AvatarId = "custom";
-            Save();
-            App.Node.RefreshAvatar();
-            UpdateAvatarPreview();
+            File.WriteAllBytes(App.Node.CustomAvatarPath, AvatarImageHelper.ProcessToSquarePng(paths[0]));
+            UseAvatar("custom");
         }
-        catch (Exception) { }
-    }
-
-    private void UpdateAvatarPreview()
-    {
-        string tag = App.Node.AvatarTag;
-        if (AvatarTags.IsImage(tag) && File.Exists(App.Node.CustomAvatarPath))
+        catch (Exception ex)
         {
-            PreviewImage.Source = new Bitmap(App.Node.CustomAvatarPath);
-            PreviewImage.IsVisible = true;
-            PreviewIconBox.IsVisible = false;
-        }
-        else
-        {
-            (Geometry icon, IBrush brush) = AvatarPalette.ForDevice(tag, App.Node.Settings.Current.DeviceId);
-            PreviewIcon.Data = icon;
-            PreviewIconBox.IsVisible = true;
-            PreviewCircle.Background = brush;
-            PreviewImage.IsVisible = false;
+            await MessageWindow.ShowAsync(Loc.Get("Str_Avatar"), Loc.Format("Str_PhotoFailedFormat", ex.Message));
         }
     }
 
-    // ----- Diğer -----
+    // ----- Alma ve aktarım -----
 
     private void DeviceName_LostFocus(object? sender, RoutedEventArgs e)
     {
         string name = (DeviceNameBox.Text ?? "").Trim();
-        if (name.Length == 0) { DeviceNameBox.Text = App.Node.Settings.Current.DeviceName; return; }
-        App.Node.Settings.Current.DeviceName = name;
+        if (name.Length == 0) { DeviceNameBox.Text = Current.DeviceName; return; }
+        Current.DeviceName = name;
         Save();
+        App.MainVm.SelfChanged();
     }
 
     private async void ChangeFolder_Click(object? sender, RoutedEventArgs e)
     {
-        TopLevel? top = TopLevel.GetTopLevel(this);
-        if (top is null) return;
-        IReadOnlyList<IStorageFolder> folders = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = Loc.Get("Str_ChooseDownloadFolder"),
-        });
-        if (folders.Count > 0 && folders[0].Path.LocalPath is { Length: > 0 } path)
-        {
-            App.Node.Settings.Current.DownloadFolder = path;
-            DownloadFolderBox.Text = path;
-            Save();
-        }
+        if (await AppFlows.PickFolder(this, Loc.Get("Str_ChooseDownloadFolder"), Current.DownloadFolder) is not { } path) return;
+        Current.DownloadFolder = path;
+        DownloadFolderBox.Text = path;
+        Save();
     }
 
     private void AlwaysAsk_Changed(object? sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        App.Node.Settings.Current.AlwaysAskDestination = AlwaysAskBox.IsChecked == true;
+        Current.AlwaysAskDestination = AlwaysAskBox.IsChecked == true;
         Save();
     }
 
-    private void StreamSlider_Changed(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e)
+    private void Stream_Changed(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (e.Property != Slider.ValueProperty || StreamCountText is null) return;
-        int value = (int)StreamSlider.Value;
-        StreamCountText.Text = value.ToString();
         if (_loading) return;
-        App.Node.Settings.Current.StreamCount = value;
+        Current.StreamCount = (int)StreamSlider.Value;
+        StreamCountText.Text = Current.StreamCount.ToString();
         Save();
     }
 
@@ -246,32 +187,106 @@ public partial class SettingsView : UserControl
     {
         if (int.TryParse(PortBox.Text, out int port) && port is > 1024 and < 65536)
         {
-            App.Node.Settings.Current.TcpPort = port;
+            Current.TcpPort = port;
             Save();
         }
-        else PortBox.Text = App.Node.Settings.Current.TcpPort.ToString();
+        else PortBox.Text = Current.TcpPort.ToString();
     }
+
+    // ----- Sistem -----
 
     private void Tray_Changed(object? sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        App.Node.Settings.Current.MinimizeToTray = TrayBox.IsChecked == true;
+        Current.MinimizeToTray = TrayBox.IsChecked == true;
         Save();
     }
 
-    private void RefreshTrustedList()
+    /// <summary>Kayıt defterine, diske ya da güvenlik duvarına yazan düğmeler demo'da yalnız ileti gösterir.</summary>
+    [SupportedOSPlatformGuard("windows")]
+    private static bool CanChangeSystem()
     {
-        List<TrustedItem> items = App.Node.TrustedDevices.All()
-            .OrderBy(d => d.Name)
-            .Select(d => new TrustedItem(d.DeviceId, d.Name, d.CertFingerprint[..16] + "…"))
-            .ToList();
+        if (!App.Session.IsDemo) return OperatingSystem.IsWindows();
+        _ = MessageWindow.ShowAsync("LanBeam", Loc.Get("Str_DemoOnly"));
+        return false;
+    }
+
+    private async void AutoStart_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (_loading || !CanChangeSystem()) return;
+        bool enabled = AutoStartBox.IsChecked == true;
+        try
+        {
+            AutoStartHelper.SetEnabled(enabled, App.ExePath);
+            Current.AutoStart = enabled;
+            Save();
+        }
+        catch (Exception ex)
+        {
+            await MessageWindow.ShowAsync("LanBeam", Loc.Format("Str_AutoStartFailedFormat", ex.Message));
+        }
+    }
+
+    private void RefreshContextMenuButton()
+    {
+        bool installed = OperatingSystem.IsWindows() && !App.Session.IsDemo && ExplorerIntegration.IsInstalled();
+        ContextMenuButton.Content = Loc.Get(installed ? "Str_RemoveContextMenu" : "Str_AddContextMenu");
+    }
+
+    private async void ContextMenu_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!CanChangeSystem()) return;
+        try
+        {
+            if (ExplorerIntegration.IsInstalled()) ExplorerIntegration.Uninstall();
+            else ExplorerIntegration.Install(App.ExePath);
+            RefreshContextMenuButton();
+        }
+        catch (Exception ex)
+        {
+            await MessageWindow.ShowAsync("LanBeam", Loc.Format("Str_ContextMenuFailedFormat", ex.Message));
+        }
+    }
+
+    private async void Install_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!CanChangeSystem()) return;
+        try
+        {
+            bool menu = ExplorerIntegration.IsInstalled();
+            string installed = InstallHelper.Install(contextMenuEnabled: menu, autoStartEnabled: AutoStartHelper.IsEnabled());
+            RefreshContextMenuButton();
+
+            string body = Loc.Format("Str_InstalledFormat", installed);
+            if (menu) body += "\n" + Loc.Get("Str_ContextMenuRedirected");
+            if (!InstallHelper.IsRunningFromInstallDir()) body += "\n\n" + Loc.Get("Str_DeleteTempCopy");
+            await MessageWindow.ShowAsync(Loc.Get("Str_InstallTitle"), body);
+        }
+        catch (Exception ex)
+        {
+            await MessageWindow.ShowAsync(Loc.Get("Str_InstallTitle"), Loc.Format("Str_InstallFailedFormat", ex.Message));
+        }
+    }
+
+    private async void Firewall_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!CanChangeSystem()) return;
+        bool ok = await DiagnosticFixes.AddFirewallRuleAsync();
+        await MessageWindow.ShowAsync(Loc.Get("Str_FirewallTitle"), Loc.Get(ok ? "Str_FirewallAdded" : "Str_FirewallFailed"));
+    }
+
+    // ----- Eşleştirilmiş cihazlar -----
+
+    private void RefreshTrusted()
+    {
+        TrustedItem[] items = [.. App.Node.TrustedDevices.All().OrderBy(d => d.Name, StringComparer.Create(Loc.Culture, true))
+            .Select(d => new TrustedItem(d.DeviceId, d.Name, d.CertFingerprint[..16] + "…"))];
         TrustedList.ItemsSource = items;
-        NoTrustedText.IsVisible = items.Count == 0;
+        NoTrustedText.IsVisible = items.Length == 0;
     }
 
     private void RemoveTrusted_Click(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.Tag is string deviceId)
-            App.Node.TrustedDevices.Remove(deviceId);
+        if ((sender as Control)?.Tag is string deviceId) App.Node.TrustedDevices.Remove(deviceId);
     }
 }

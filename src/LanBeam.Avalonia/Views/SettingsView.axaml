@@ -1,159 +1,142 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ctrl="using:LanBeam.Ui.Controls"
+             xmlns:c="using:LanBeam.Ui.Controls"
+             xmlns:v="using:LanBeam.Ui.Views"
              x:Class="LanBeam.Ui.Views.SettingsView">
+    <UserControl.Styles>
+        <Style Selector="Grid.section">
+            <Setter Property="Margin" Value="0,24" />
+        </Style>
+        <Style Selector="Grid.section > StackPanel">
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="Spacing" Value="8" />
+        </Style>
+        <Style Selector="Grid.section > TextBlock">
+            <Setter Property="Margin" Value="0,0,20,0" />
+        </Style>
+        <Style Selector="Button.preset">
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="CornerRadius" Value="21" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="Margin" Value="0,0,4,4" />
+        </Style>
+        <Style Selector="Button.preset.chosen">
+            <Setter Property="BorderBrush" Value="{StaticResource Ink}" />
+        </Style>
+    </UserControl.Styles>
 
-    <ScrollViewer Padding="4">
-        <StackPanel Margin="12,8,12,24">
-            <TextBlock Text="{DynamicResource Str_SettingsTitle}" Classes="h1" Margin="0,0,0,12" />
+    <ScrollViewer Classes="page">
+        <StackPanel MaxWidth="860" Margin="32,20,32,32">
+            <TextBlock Classes="title" Text="{DynamicResource Str_SettingsTitle}" />
 
-            <ctrl:MasonryPanel ColumnWidth="388">
+            <Grid Classes="section" ColumnDefinitions="200,*">
+                <TextBlock Classes="heading" Text="{DynamicResource Str_Device}" />
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Str_DeviceNameLabel}" />
+                    <TextBox x:Name="DeviceNameBox" Width="340" HorizontalAlignment="Left" LostFocus="DeviceName_LostFocus" />
+                    <TextBlock Classes="dim" Text="{DynamicResource Str_DeviceNameHint}" />
 
-                <!-- Dil -->
-                <StackPanel Margin="0,0,16,16">
-                    <TextBlock Text="{DynamicResource Str_Language}" Classes="h2" />
-                    <Border Classes="card" Width="372">
-                        <ComboBox x:Name="LanguageBox" MinWidth="200" HorizontalAlignment="Left"
-                                  SelectionChanged="Language_Changed">
-                            <ComboBoxItem Content="Türkçe" />
-                            <ComboBoxItem Content="English" />
-                        </ComboBox>
-                    </Border>
+                    <TextBlock Text="{DynamicResource Str_Avatar}" Margin="0,12,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <c:AvatarView x:Name="AvatarPreview" Width="56" Height="56" />
+                        <Button Content="{DynamicResource Str_PickPhoto}" VerticalAlignment="Center" Click="PickPhoto_Click" />
+                    </StackPanel>
+                    <WrapPanel x:Name="PresetPanel" Margin="-3,4,0,0" />
+
+                    <TextBlock Text="{DynamicResource Str_Language}" Margin="0,8,0,0" />
+                    <ComboBox x:Name="LanguageBox" MinWidth="180" SelectionChanged="Language_Changed">
+                        <ComboBoxItem Content="Türkçe" />
+                        <ComboBoxItem Content="English" />
+                    </ComboBox>
                 </StackPanel>
+            </Grid>
+            <Border Classes="rule" />
 
-                <!-- Cihaz -->
-                <StackPanel Margin="0,0,16,16">
-                    <TextBlock Text="{DynamicResource Str_Device}" Classes="h2" />
-                    <Border Classes="card" Width="372">
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource Str_DeviceNameLabel}" Opacity="0.8" FontSize="13" TextWrapping="Wrap" />
-                            <TextBox x:Name="DeviceNameBox" Margin="0,6,0,0" MinWidth="260"
-                                     HorizontalAlignment="Left" LostFocus="DeviceName_LostFocus" />
-                        </StackPanel>
-                    </Border>
+            <Grid Classes="section" ColumnDefinitions="200,*">
+                <TextBlock Classes="heading" Text="{DynamicResource Str_FileReceiving}" />
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Str_DownloadFolder}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox x:Name="DownloadFolderBox" IsReadOnly="True" TextWrapping="Wrap" VerticalContentAlignment="Center" />
+                        <Button Grid.Column="1" Content="{DynamicResource Str_Change}" Margin="10,0,0,0" VerticalAlignment="Top" Click="ChangeFolder_Click" />
+                    </Grid>
+                    <CheckBox x:Name="AlwaysAskBox" IsCheckedChanged="AlwaysAsk_Changed">
+                        <TextBlock Text="{DynamicResource Str_AlwaysAsk}" />
+                    </CheckBox>
                 </StackPanel>
+            </Grid>
+            <Border Classes="rule" />
 
-                <!-- Avatar -->
-                <StackPanel Margin="0,0,16,16">
-                    <TextBlock Text="{DynamicResource Str_Avatar}" Classes="h2" />
-                    <Border Classes="card" Width="372">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <Border Width="56" Height="56" CornerRadius="28" ClipToBounds="True"
-                                        x:Name="PreviewCircle">
-                                    <Panel>
-                                        <Viewbox x:Name="PreviewIconBox" Width="30" Height="30" Stretch="Uniform"
-                                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <Canvas Width="24" Height="24">
-                                                <Path x:Name="PreviewIcon" Fill="White" />
-                                            </Canvas>
-                                        </Viewbox>
-                                        <Image x:Name="PreviewImage" Stretch="UniformToFill" IsVisible="False" />
-                                    </Panel>
-                                </Border>
-                                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <Button Content="{DynamicResource Str_PickPhoto}" Click="PickPhoto_Click" />
-                                    <TextBlock Margin="0,6,0,0" Classes="dim" TextWrapping="Wrap" MaxWidth="240"
-                                               Text="{DynamicResource Str_AvatarHint}" />
-                                </StackPanel>
-                            </StackPanel>
-                            <TextBlock Text="{DynamicResource Str_Presets}" Margin="0,12,0,4" FontSize="12" Opacity="0.7" />
-                            <WrapPanel x:Name="PresetPanel" />
-                        </StackPanel>
-                    </Border>
+            <Grid Classes="section" ColumnDefinitions="200,*">
+                <TextBlock Classes="heading" Text="{DynamicResource Str_Performance}" />
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Str_StreamCountLabel}" />
+                    <Grid ColumnDefinitions="*,Auto" Width="340" HorizontalAlignment="Left">
+                        <Slider x:Name="StreamSlider" Minimum="1" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Stream_Changed" />
+                        <TextBlock x:Name="StreamCountText" Grid.Column="1" Classes="num heading" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Classes="dim" Text="{DynamicResource Str_StreamCountHint}" />
+
+                    <TextBlock Text="{DynamicResource Str_PortLabel}" Margin="0,12,0,0" />
+                    <TextBox x:Name="PortBox" Width="110" MaxLength="5" HorizontalAlignment="Left" FontFeatures="+tnum" LostFocus="Port_LostFocus" />
+                    <TextBlock Classes="dim" Text="{DynamicResource Str_PortHint}" />
                 </StackPanel>
+            </Grid>
+            <Border Classes="rule" />
 
-                <!-- Alım -->
-                <StackPanel Margin="0,0,16,16">
-                    <TextBlock Text="{DynamicResource Str_FileReceiving}" Classes="h2" />
-                    <Border Classes="card" Width="372">
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource Str_DownloadFolder}" Opacity="0.8" FontSize="13" />
-                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Spacing="8">
-                                <TextBox x:Name="DownloadFolderBox" IsReadOnly="True" Width="250" />
-                                <Button Content="{DynamicResource Str_Change}" Click="ChangeFolder_Click" />
-                            </StackPanel>
-                            <CheckBox x:Name="AlwaysAskBox" Margin="0,10,0,0"
-                                      Content="{DynamicResource Str_AlwaysAsk}" IsCheckedChanged="AlwaysAsk_Changed" />
-                        </StackPanel>
-                    </Border>
+            <Grid Classes="section" ColumnDefinitions="200,*">
+                <TextBlock Classes="heading" Text="{DynamicResource Str_System}" />
+                <StackPanel>
+                    <CheckBox x:Name="TrayBox" IsCheckedChanged="Tray_Changed">
+                        <TextBlock Text="{DynamicResource Str_MinimizeToTray}" />
+                    </CheckBox>
+                    <StackPanel x:Name="WindowsOnly" Spacing="8">
+                        <CheckBox x:Name="AutoStartBox" IsCheckedChanged="AutoStart_Changed">
+                            <TextBlock Text="{DynamicResource Str_AutoStart}" />
+                        </CheckBox>
+                        <Button Click="Install_Click" Margin="0,10,0,0">
+                            <TextBlock Text="{DynamicResource Str_Install}" />
+                        </Button>
+                        <TextBlock Classes="dim" Text="{DynamicResource Str_InstallHint}" />
+                        <Button x:Name="ContextMenuButton" Margin="0,10,0,0" Click="ContextMenu_Click" />
+                        <TextBlock Classes="dim" Text="{DynamicResource Str_ContextMenuHint}" />
+                        <Button Content="{DynamicResource Str_RepairFirewall}" Margin="0,10,0,0" Click="Firewall_Click" />
+                    </StackPanel>
                 </StackPanel>
+            </Grid>
+            <Border Classes="rule" />
 
-                <!-- Performans -->
-                <StackPanel Margin="0,0,16,16">
-                    <TextBlock Text="{DynamicResource Str_Performance}" Classes="h2" />
-                    <Border Classes="card" Width="372">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="{DynamicResource Str_StreamCountLabel}" Opacity="0.8" FontSize="13"
-                                           VerticalAlignment="Center" />
-                                <TextBlock x:Name="StreamCountText" FontWeight="Bold" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <Slider x:Name="StreamSlider" Minimum="1" Maximum="8" TickFrequency="1"
-                                    IsSnapToTickEnabled="True" Margin="0,4,0,0"
-                                    PropertyChanged="StreamSlider_Changed" />
-                            <TextBlock Margin="0,6,0,0" Classes="dim" TextWrapping="Wrap"
-                                       Text="{DynamicResource Str_StreamCountHint}" />
-
-                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0" Spacing="8">
-                                <TextBlock Text="{DynamicResource Str_PortLabel}" Opacity="0.8" FontSize="13"
-                                           VerticalAlignment="Center" />
-                                <TextBox x:Name="PortBox" MinWidth="100" LostFocus="Port_LostFocus" />
-                            </StackPanel>
-                            <TextBlock Margin="0,6,0,0" Classes="dim" TextWrapping="Wrap"
-                                       Text="{DynamicResource Str_PortHint}" />
-                        </StackPanel>
-                    </Border>
+            <Grid Classes="section" ColumnDefinitions="200,*">
+                <TextBlock Classes="heading" Text="{DynamicResource Str_PairedDevices}" />
+                <StackPanel>
+                    <TextBlock x:Name="NoTrustedText" Classes="dim" Text="{DynamicResource Str_NoPaired}" />
+                    <ItemsControl x:Name="TrustedList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="v:TrustedItem">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Classes="strong" Text="{Binding Name}" />
+                                        <TextBlock Classes="dim num" Text="{Binding Fingerprint}" FontSize="12" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="{DynamicResource Str_Remove}" Tag="{Binding DeviceId}" Click="RemoveTrusted_Click" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
+            </Grid>
+            <Border Classes="rule" />
 
-                <!-- Sistem -->
-                <StackPanel Margin="0,0,16,16">
-                    <TextBlock Text="{DynamicResource Str_System}" Classes="h2" />
-                    <Border Classes="card" Width="372">
-                        <CheckBox x:Name="TrayBox" Content="{DynamicResource Str_MinimizeToTray}"
-                                  IsCheckedChanged="Tray_Changed" />
-                    </Border>
+            <Grid Classes="section" ColumnDefinitions="200,*">
+                <TextBlock Classes="heading" Text="{DynamicResource Str_About}" />
+                <StackPanel>
+                    <TextBlock x:Name="AboutText" />
+                    <TextBlock x:Name="DataFolderText" Classes="dim" />
+                    <TextBlock x:Name="FingerprintText" Classes="dim num" FontSize="12" />
                 </StackPanel>
-
-                <!-- Eşleştirilmiş -->
-                <StackPanel Margin="0,0,16,16">
-                    <TextBlock Text="{DynamicResource Str_PairedDevices}" Classes="h2" />
-                    <Border Classes="card" Width="372">
-                        <StackPanel>
-                            <TextBlock x:Name="NoTrustedText" Opacity="0.6" FontSize="13" TextWrapping="Wrap"
-                                       Text="{DynamicResource Str_NoPaired}" />
-                            <ItemsControl x:Name="TrustedList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid ColumnDefinitions="*,Auto" Margin="0,4">
-                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding FingerprintShort}" Opacity="0.5"
-                                                           FontSize="11" FontFamily="Consolas,monospace" />
-                                            </StackPanel>
-                                            <Button Grid.Column="1" Content="{DynamicResource Str_Remove}"
-                                                    Tag="{Binding DeviceId}" Click="RemoveTrusted_Click" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <!-- Hakkında -->
-                <StackPanel Margin="0,0,16,16">
-                    <TextBlock Text="{DynamicResource Str_About}" Classes="h2" />
-                    <Border Classes="card" Width="372">
-                        <StackPanel>
-                            <TextBlock x:Name="AboutText" FontSize="13" Opacity="0.8" TextWrapping="Wrap" />
-                            <TextBlock x:Name="FingerprintText" Margin="0,6,0,0" FontSize="11" Opacity="0.5"
-                                       FontFamily="Consolas,monospace" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-            </ctrl:MasonryPanel>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

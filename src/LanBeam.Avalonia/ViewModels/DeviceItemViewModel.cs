@@ -1,57 +1,47 @@
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using LanBeam.Ui.Services;
 using LanBeam.Core.Models;
+using LanBeam.Core.Network;
+using LanBeam.Ui.Controls;
+using LanBeam.Ui.Localization;
+using LanBeam.Ui.Services;
 
 namespace LanBeam.Ui.ViewModels;
 
-public sealed class DeviceItemViewModel : ObservableObject
+public sealed class DeviceItemViewModel(DeviceInfo device) : ObservableObject
 {
-    private string _name;
-    private string _address;
     private bool _isTrusted;
     private Bitmap? _avatarImage;
-    private Geometry? _presetIcon;
-    private IBrush _presetBrush = Brushes.Gray;
 
-    public DeviceInfo Device { get; private set; }
-
-    public DeviceItemViewModel(DeviceInfo device)
-    {
-        Device = device;
-        _name = device.Name;
-        _address = device.Address;
-        ApplyAvatar(null);
-    }
+    public DeviceInfo Device { get; private set; } = device;
 
     public string DeviceId => Device.DeviceId;
+    public string Name => Device.Name;
+    public IReadOnlyList<DevicePath> Paths => Device.Paths;
+    public LinkKind BestKind => Paths.Count > 0 ? Paths[0].Local.Kind : LinkKind.Unknown;
+    public string BestLinkText => Format.LinkName(BestKind);
+    public IReadOnlyList<BeamLane> BestLane => [new BeamLane(BestKind)];
+    public string TrustText => Loc.Get(IsTrusted ? "Str_Paired" : "Str_NotPaired");
 
-    public string Name { get => _name; private set => Set(ref _name, value); }
-    public string Address { get => _address; private set => Set(ref _address, value); }
-    public bool IsTrusted { get => _isTrusted; set => Set(ref _isTrusted, value); }
-
-    public Bitmap? AvatarImage
+    public bool IsTrusted
     {
-        get => _avatarImage;
-        private set { Set(ref _avatarImage, value); OnPropertyChanged(nameof(HasImage)); OnPropertyChanged(nameof(ShowGlyph)); }
+        get => _isTrusted;
+        set { if (Set(ref _isTrusted, value)) OnPropertyChanged(nameof(TrustText)); }
     }
-    public bool HasImage => _avatarImage is not null;
-    public bool ShowGlyph => _avatarImage is null;
-    public Geometry? PresetIcon { get => _presetIcon; private set => Set(ref _presetIcon, value); }
-    public IBrush PresetBrush { get => _presetBrush; private set => Set(ref _presetBrush, value); }
+
+    /// <summary>Özel fotoğraf (indirildiyse); yoksa hazır simge gösterilir.</summary>
+    public Bitmap? AvatarImage { get => _avatarImage; set => Set(ref _avatarImage, value); }
+    public Geometry PresetIcon => AvatarPalette.ForDevice(Device.AvatarTag, Device.DeviceId).Icon;
+    public IBrush PresetBrush => AvatarPalette.ForDevice(Device.AvatarTag, Device.DeviceId).Brush;
 
     public void Update(DeviceInfo device)
     {
+        DeviceInfo old = Device;
         Device = device;
-        Name = device.Name;
-        Address = device.Address;
+        if (old.Name != device.Name || old.AvatarTag != device.AvatarTag ||
+            old.Paths.FirstOrDefault()?.Local.Kind != device.Paths.FirstOrDefault()?.Local.Kind)
+            RaiseAll();
     }
 
-    public void ApplyAvatar(Bitmap? image)
-    {
-        (Geometry icon, IBrush brush) = AvatarPalette.ForDevice(Device.AvatarTag, Device.DeviceId);
-        PresetIcon = icon;
-        PresetBrush = brush;
-        AvatarImage = image;
-    }
+    public void RefreshTexts() => RaiseAll();
 }
