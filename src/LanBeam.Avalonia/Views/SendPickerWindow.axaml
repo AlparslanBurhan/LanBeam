@@ -14,13 +14,12 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:DeviceItemViewModel">
                         <Button Classes="bare" FontWeight="Normal" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,10" Click="Send_Click">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <c:AvatarView Width="38" Height="38" Image="{Binding AvatarImage}" Glyph="{Binding PresetIcon}" Fill="{Binding PresetBrush}" />
-                                <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Margin="0,0,14,0" VerticalAlignment="Center">
                                     <TextBlock Classes="strong" Text="{Binding Name}" />
                                     <TextBlock Classes="dim" Text="{Binding Detail}" />
                                 </StackPanel>
-                                <c:LaneGlyph Grid.Column="2" Kind="{Binding BestKind}" />
+                                <c:LaneGlyph Grid.Column="1" Kind="{Binding BestKind}" />
                             </Grid>
                         </Button>
                     </DataTemplate>

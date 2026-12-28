@@ -30,10 +30,6 @@ public partial class IncomingOfferWindow : DialogWindow
         _destination = s.AlwaysAskDestination ? null : s.DownloadFolder;
         ShowDestination();
 
-        DeviceItemViewModel? device = App.MainVm.Devices.FirstOrDefault(d => d.DeviceId == offer.SenderDeviceId);
-        (Avatar.Glyph, Avatar.Fill) = AvatarPalette.ForDevice(device?.Device.AvatarTag, offer.SenderDeviceId);
-        Avatar.Image = device?.AvatarImage;
-
         offer.Revoked += () => Dispatcher.UIThread.Post(() => { _decided = true; Close(); });
         Closed += (_, _) => { if (!_decided) _offer.Reject(); };
         Attention.Play();

@@ -14,18 +14,6 @@
         <Style Selector="Grid.section > TextBlock">
             <Setter Property="Margin" Value="0,0,20,0" />
         </Style>
-        <Style Selector="Button.preset">
-            <Setter Property="Padding" Value="3" />
-            <Setter Property="MinHeight" Value="40" />
-            <Setter Property="CornerRadius" Value="21" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="2" />
-            <Setter Property="Margin" Value="0,0,4,4" />
-        </Style>
-        <Style Selector="Button.preset.chosen">
-            <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
-        </Style>
     </UserControl.Styles>
 
     <ScrollViewer Classes="page">
@@ -39,13 +27,6 @@
                     <TextBlock Text="{DynamicResource Str_DeviceNameLabel}" />
                     <TextBox x:Name="DeviceNameBox" Width="340" HorizontalAlignment="Left" LostFocus="DeviceName_LostFocus" />
                     <TextBlock Classes="dim" Text="{DynamicResource Str_DeviceNameHint}" />
-
-                    <TextBlock Text="{DynamicResource Str_Avatar}" Margin="0,12,0,0" />
-                    <StackPanel Orientation="Horizontal" Spacing="16">
-                        <c:AvatarView x:Name="AvatarPreview" Width="56" Height="56" />
-                        <Button Classes="small" Content="{DynamicResource Str_PickPhoto}" VerticalAlignment="Center" Click="PickPhoto_Click" />
-                    </StackPanel>
-                    <WrapPanel x:Name="PresetPanel" Margin="-3,4,0,0" />
                 </StackPanel>
             </Grid>
             <Border Classes="rule" />

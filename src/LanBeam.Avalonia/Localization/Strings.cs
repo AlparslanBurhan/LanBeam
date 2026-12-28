@@ -98,11 +98,8 @@ public static partial class Loc
         ["Str_SettingsTitle"] = ("Ayarlar", "Settings"),
         ["Str_Device"] = ("Bu bilgisayar", "This computer"),
         ["Str_DeviceNameLabel"] = ("Cihaz adı", "Device name"),
-        ["Str_DeviceNameHint"] = ("Diğer cihazlarda bu adla ve avatarla görünürsünüz.", "Other devices see this name and avatar."),
+        ["Str_DeviceNameHint"] = ("Diğer cihazlarda bu adla görünürsünüz.", "Other devices see this name."),
         ["Str_Language"] = ("Dil / Language", "Dil / Language"),
-        ["Str_Avatar"] = ("Avatar", "Avatar"),
-        ["Str_PickPhoto"] = ("Fotoğraf seç…", "Choose photo…"),
-        ["Str_UseThisAvatar"] = ("Bu avatarı kullan", "Use this avatar"),
         ["Str_FileReceiving"] = ("Dosya alma", "Receiving files"),
         ["Str_DownloadFolder"] = ("İndirme klasörü", "Download folder"),
         ["Str_Change"] = ("Değiştir", "Change"),
@@ -181,9 +178,6 @@ public static partial class Loc
         ["Str_ChooseDownloadFolder"] = ("İndirme klasörünü seçin", "Choose the download folder"),
         ["Str_PickFilesTitleFormat"] = ("{0} cihazına gönderilecek dosyaları seçin", "Choose files to send to {0}"),
         ["Str_PickFolderTitleFormat"] = ("{0} cihazına gönderilecek klasörü seçin", "Choose a folder to send to {0}"),
-        ["Str_PickAvatar"] = ("Avatar fotoğrafı seçin", "Choose an avatar photo"),
-        ["Str_Images"] = ("Görüntüler", "Images"),
-        ["Str_PhotoFailedFormat"] = ("Fotoğraf kullanılamadı: {0}", "Could not use the photo: {0}"),
         ["Str_DemoOnly"] = ("Demo modunda sistemde değişiklik yapılmaz.", "Demo mode makes no changes to the system."),
 
         // Birimler

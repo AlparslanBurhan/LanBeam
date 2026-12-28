@@ -55,9 +55,7 @@ public sealed class DemoSession : ILanSession
         s.DownloadFolder = OperatingSystem.IsWindows() ? T(@"D:\Gelenler", @"D:\Received") : "/Users/Shared/LanBeam";
         s.AlwaysAskDestination = false;
         s.PathMode = PathMode.Auto;
-        s.AvatarId = "preset:1";
         Node.Settings.Save();
-        Node.RefreshAvatar();
         Node.TrustedDevices.AddOrUpdate(StudioId, T("Stüdyo", "Studio"), new string('A', 64));
         Node.TrustedDevices.AddOrUpdate(LaptopId, T("Dizüstü", "Laptop"), new string('B', 64));
         Node.TrustedDevices.AddOrUpdate(OfficeId, T("Ofis", "Office"), new string('D', 64));
@@ -128,7 +126,7 @@ public sealed class DemoSession : ILanSession
                 At(4, () =>
                 {
                     footage.Drop(0);
-                    Add(StudioId, T("Stüdyo", "Studio"), 'A', 3, On(Lan, "192.168.1.41"));
+                    Add(StudioId, T("Stüdyo", "Studio"), 'A', On(Lan, "192.168.1.41"));
                 });
                 // Kablo dönünce süren aktarım tek yolda kalır; USB4 aktarım bitince hazır durumda yeniden görünür.
                 At(9, AddStudio);
@@ -169,12 +167,12 @@ public sealed class DemoSession : ILanSession
                 // Uzun adlar, çok yol ve çok cihaz: yalnız görüntü üreticide, metinlerin sığdığını denetlemek için.
                 string name = T("Muhasebe Departmanı Yedek Bilgisayarı 2", "Accounting Department Backup Computer 2");
                 DevicePath[] paths = [On(Usb4, "169.254.10.2"), On(UsbNet, "192.168.7.4"), On(Lan, "192.168.1.41"), On(WiFi, "192.168.1.42")];
-                Add(StudioId, name, 'A', 3, paths);
-                Add(LaptopId, "PAZARLAMA-DIZUSTU-0123456789", 'B', 4, On(WiFi, "192.168.1.52"));
-                Add(MiniId, name, 'C', 5, On(Lan, "192.168.1.60"));
-                Add("demo-4", "Toplantı Odası Büyük Ekran", 'E', 1, On(Lan, "192.168.1.61"));
-                Add("demo-5", "Kamera 2", 'F', 2, On(WiFi, "192.168.1.62"));
-                Add("demo-6", "Yedek", '0', 6, On(WiFi, "192.168.1.63"));
+                Add(StudioId, name, 'A', paths);
+                Add(LaptopId, "PAZARLAMA-DIZUSTU-0123456789", 'B', On(WiFi, "192.168.1.52"));
+                Add(MiniId, name, 'C', On(Lan, "192.168.1.60"));
+                Add("demo-4", "Toplantı Odası Büyük Ekran", 'E', On(Lan, "192.168.1.61"));
+                Add("demo-5", "Kamera 2", 'F', On(WiFi, "192.168.1.62"));
+                Add("demo-6", "Yedek", '0', On(WiFi, "192.168.1.63"));
                 var many = new DemoTransfer(TransferDirection.Send, "2026-12_cok-uzun-bir-klasor-adi_son-surum_gercekten-son.tar.gz", name, StudioId, 96L << 30,
                     [.. paths.Take(3).Select(p => new DemoLane(p, p.Local.SpeedBitsPerSecond / 13))], 0.4);
                 many.Drop(0);
@@ -183,13 +181,13 @@ public sealed class DemoSession : ILanSession
         }
     }
 
-    private void AddStudio() => Add(StudioId, T("Stüdyo", "Studio"), 'A', 3, On(Usb4, "169.254.10.2"), On(Lan, "192.168.1.41"));
-    private void AddMini() => Add(MiniId, T("Salon", "Living room"), 'C', 5, On(Lan, "192.168.1.60"));
+    private void AddStudio() => Add(StudioId, T("Stüdyo", "Studio"), 'A', On(Usb4, "169.254.10.2"), On(Lan, "192.168.1.41"));
+    private void AddMini() => Add(MiniId, T("Salon", "Living room"), 'C', On(Lan, "192.168.1.60"));
 
     private void AddAll()
     {
         AddStudio();
-        Add(LaptopId, T("Dizüstü", "Laptop"), 'B', 4, On(WiFi, "192.168.1.52"));
+        Add(LaptopId, T("Dizüstü", "Laptop"), 'B', On(WiFi, "192.168.1.52"));
         AddMini();
     }
 
@@ -310,7 +308,7 @@ public sealed class DemoSession : ILanSession
 
     private static DevicePath On(LocalLink local, string remote) => new(local, remote, DateTimeOffset.Now);
 
-    private void Add(string id, string name, char fp, int avatar, params DevicePath[] paths)
+    private void Add(string id, string name, char fp, params DevicePath[] paths)
     {
         _deviceIds.Add(id);
         DeviceUpdated?.Invoke(new DeviceInfo
@@ -320,7 +318,6 @@ public sealed class DemoSession : ILanSession
             Address = paths[0].RemoteAddress,
             Port = ProtocolConstants.DefaultTcpPort,
             CertFingerprint = new string(fp, 64),
-            AvatarTag = $"preset:{avatar}",
             Paths = paths,
             LastSeen = DateTimeOffset.Now,
         });

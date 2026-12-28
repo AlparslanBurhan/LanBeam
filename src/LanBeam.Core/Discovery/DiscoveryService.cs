@@ -41,7 +41,6 @@ public sealed class DiscoveryService : IDisposable
     private readonly int _udpPort;
     private readonly IPAddress _multicastAddress;
     private readonly string _certFingerprint;
-    private readonly Func<string>? _avatarTag;
     private readonly LinkMonitor _links;
     private readonly bool _ownsLinks;
 
@@ -59,7 +58,7 @@ public sealed class DiscoveryService : IDisposable
     public event Action<string>? DeviceLost;
 
     public DiscoveryService(string deviceId, Func<string> deviceName, int tcpPort, int udpPort,
-        string multicastAddress, string certFingerprint, Func<string>? avatarTag = null, LinkMonitor? links = null)
+        string multicastAddress, string certFingerprint, LinkMonitor? links = null)
     {
         _deviceId = deviceId;
         _deviceName = deviceName;
@@ -67,7 +66,6 @@ public sealed class DiscoveryService : IDisposable
         _udpPort = udpPort;
         _multicastAddress = IPAddress.Parse(multicastAddress);
         _certFingerprint = certFingerprint;
-        _avatarTag = avatarTag;
         _links = links ?? new LinkMonitor();
         _ownsLinks = links is null;
     }
@@ -158,7 +156,6 @@ public sealed class DiscoveryService : IDisposable
             Fp: _certFingerprint,
             Reply: isReply,
             Bye: isBye,
-            Av: _avatarTag?.Invoke(),
             Sp: via?.SpeedBitsPerSecond ?? 0), JsonOptions);
 
     /// <summary>Doğrudan yanıt (unicast): multicast alamayan cihaz da bizi görür.</summary>
@@ -253,7 +250,6 @@ public sealed class DiscoveryService : IDisposable
                 }
                 peer.Info.Name = packet.Name;
                 peer.Info.Port = packet.Port;
-                peer.Info.AvatarTag = packet.Av;
 
                 SeenPath? path = peer.Seen.Find(p => IsSame(p, address, via));
                 if (path is null && peer.Seen.Count < MaxPathsPerDevice &&
@@ -349,5 +345,5 @@ public sealed class DiscoveryService : IDisposable
 
     /// <param name="Sp">Paketin çıktığı arayüzün hızı (bit/sn); 0.4.1 ve öncesinde yok.</param>
     private sealed record DiscoveryPacket(string? App, int V, string? Id, string? Name, int Port,
-        string? Fp, bool Reply, bool Bye, string? Av = null, long Sp = 0);
+        string? Fp, bool Reply, bool Bye, long Sp = 0);
 }

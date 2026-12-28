@@ -17,7 +17,6 @@ public static class ProtocolConstants
     /// <summary>
     /// Kimlik doğrulaması/eşleştirme öncesi tüm JSON çerçeveleri için üst sınır (2 MB).
     /// Eşleşmemiş bir cihazın büyük tampon ayırtarak bellek-DoS yapmasını engeller.
-    /// Avatar yanıtı (≤512 KB PNG → base64) da bu sınıra sığar.
     /// </summary>
     public const int MaxControlFrame = 2 * 1024 * 1024;
 

@@ -24,8 +24,6 @@ public sealed class TransferListener : IDisposable
     private readonly string _partialsDirectory;
     private readonly LinkMonitor _links;
 
-    /// <summary>Kendi avatarımız: (etiket, özel fotoğraf PNG'si ya da null). UI/Node tarafından atanır.</summary>
-    public Func<(string Tag, byte[]? Png)>? AvatarProvider { get; set; }
 
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PairingResponseTimeout = TimeSpan.FromMinutes(2);
@@ -150,21 +148,6 @@ public sealed class TransferListener : IDisposable
                     break;
                 case ConnectionPurpose.Reattach:
                     await HandleReattachAsync(channel, hello, peerFp, ct).ConfigureAwait(false);
-                    break;
-                case ConnectionPurpose.Avatar:
-                    // Avatar yalnızca güvenilir (eşleşmiş) cihazlara sunulur — eşleşmemiş bir
-                    // cihaz özel fotoğrafımızı çekemez (gizlilik).
-                    if (_trust.IsTrusted(peerFp))
-                    {
-                        (string tag, byte[]? png) = AvatarProvider?.Invoke() ?? ("", null);
-                        await channel.SendAsync(MessageTypes.Avatar, new AvatarMessage(
-                            tag, png is null ? null : Convert.ToBase64String(png)), ct).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        await channel.SendAsync(MessageTypes.Avatar, new AvatarMessage("", null), ct)
-                            .ConfigureAwait(false);
-                    }
                     break;
             }
         }

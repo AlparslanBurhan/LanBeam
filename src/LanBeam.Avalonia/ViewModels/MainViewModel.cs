@@ -12,16 +12,14 @@ namespace LanBeam.Ui.ViewModels;
 /// <summary>Cihaz ve aktarım listelerini oturum olaylarından besleyen ana model.</summary>
 public sealed class MainViewModel : ObservableObject
 {
-    private readonly AvatarCacheService _avatars;
     private readonly DispatcherTimer _ticker;
     private DeviceItemViewModel? _selected;
     /// <summary>Seçimi kullanıcı yaptı: cihaz kısa süre kaybolsa da başkasına geçilmez.</summary>
     private bool _picked;
 
-    public MainViewModel(ILanSession session, AvatarCacheService avatars)
+    public MainViewModel(ILanSession session)
     {
         Session = session;
-        _avatars = avatars;
         Stage = new StageViewModel(this);
         Links = new LinksViewModel(this);
         _ticker = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => Tick());
@@ -36,11 +34,6 @@ public sealed class MainViewModel : ObservableObject
             Stage.Refresh();
         });
         session.Node.TrustedDevices.Changed += () => OnUi(RefreshTrust);
-        avatars.AvatarReady += id => OnUi(() =>
-        {
-            if (Devices.FirstOrDefault(d => d.DeviceId == id) is { } item)
-                item.AvatarImage = _avatars.TryGet(item.Device.AvatarTag);
-        });
         Transfers.CollectionChanged += (_, _) =>
         {
             Stage.Refresh();
@@ -136,8 +129,6 @@ public sealed class MainViewModel : ObservableObject
         }
         else item.Update(device);
         item.IsTrusted = Session.Node.TrustedDevices.IsTrusted(device.CertFingerprint);
-        item.AvatarImage = _avatars.TryGet(device.AvatarTag);
-        _avatars.EnsureFetched(device);
         DevicesChanged();
     }
 

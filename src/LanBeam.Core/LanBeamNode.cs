@@ -21,13 +21,6 @@ public sealed class LanBeamNode : IDisposable
     public TransferListener Listener { get; }
     public string CertFingerprint { get; }
 
-    /// <summary>Bu cihazın yayınlanan avatar etiketi ("preset:N" ya da "img:HASH8").</summary>
-    public string AvatarTag { get; private set; } = "";
-
-    /// <summary>Özel avatar fotoğrafının yolu (%APPDATA%\LanBeam\avatar.png).</summary>
-    public string CustomAvatarPath => Path.Combine(Settings.DataDirectory, "avatar.png");
-
-    private byte[]? _customAvatarPng;
     private readonly LinkMonitor _links = new();
     private int? _busyPort;
     private readonly X509Certificate2 _certificate;
@@ -70,17 +63,15 @@ public sealed class LanBeamNode : IDisposable
 
         TrustedDevices = new TrustedDeviceStore(Settings.DataDirectory);
 
-        RefreshAvatar();
         _links.Changed += () => LinksChanged?.Invoke();
 
         Discovery = new DiscoveryService(s.DeviceId, () => Settings.Current.DeviceName,
-            s.TcpPort, s.UdpPort, s.MulticastAddress, CertFingerprint, () => AvatarTag, _links);
+            s.TcpPort, s.UdpPort, s.MulticastAddress, CertFingerprint, _links);
 
         Listener = new TransferListener(_certificate, CertFingerprint, TrustedDevices,
             s.DeviceId, () => Settings.Current.DeviceName, () => Settings.Current.StreamCount,
             Path.Combine(Settings.DataDirectory, "partials"), _links)
         {
-            AvatarProvider = () => (AvatarTag, _customAvatarPng),
             Timings = timings,
         };
         Listener.TransferStarted += Track;
@@ -105,39 +96,6 @@ public sealed class LanBeamNode : IDisposable
         }
         Discovery.Start();
     }
-
-    /// <summary>
-    /// Avatar seçimini ayarlardan ve avatar.png'den yeniden yükler. Yeni etiket bir sonraki
-    /// announce ile (≤5 sn) diğer cihazlara yayılır.
-    /// </summary>
-    public void RefreshAvatar()
-    {
-        string? id = Settings.Current.AvatarId;
-
-        if (id == "custom" && File.Exists(CustomAvatarPath))
-        {
-            try
-            {
-                byte[] png = File.ReadAllBytes(CustomAvatarPath);
-                if (png.Length <= AvatarTags.MaxImageBytes)
-                {
-                    _customAvatarPng = png;
-                    AvatarTag = AvatarTags.ForImageBytes(png);
-                    return;
-                }
-            }
-            catch (Exception) { }
-        }
-
-        _customAvatarPng = null;
-        AvatarTag = AvatarTags.TryGetPreset(id, out int preset)
-            ? $"preset:{preset}"
-            : AvatarTags.DefaultFor(Settings.Current.DeviceId);
-    }
-
-    /// <summary>Karşı cihazın özel avatar fotoğrafını çeker (preset kullanıyorsa null).</summary>
-    public Task<byte[]?> FetchAvatarAsync(DeviceInfo target, CancellationToken ct = default) =>
-        _sender.FetchAvatarAsync(target, ct);
 
     /// <summary>
     /// Gönderimi başlatır ve izleme kolu döndürür. Dosya taraması ve tüm ağ işi arka planda yürür.

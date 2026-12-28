@@ -34,7 +34,7 @@ public partial class App : Application
         Session = session;
         Loc.Apply(Loc.Resolve(session.Node.Settings.Current.Language));
         Look.Attach(session is DemoSession demo ? demo.Look : UiSettings.Load(session.Node.Settings.DataDirectory));
-        MainVm = new MainViewModel(session, new AvatarCacheService(session.Node));
+        MainVm = new MainViewModel(session);
     }
 
     public override void OnFrameworkInitializationCompleted()

@@ -1,13 +1,9 @@
 <v:DialogWindow xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="using:LanBeam.Ui.Views"
-        xmlns:c="using:LanBeam.Ui.Controls"
         x:Class="LanBeam.Ui.Views.IncomingOfferWindow">
     <StackPanel Margin="28,40,28,24">
-        <Grid ColumnDefinitions="Auto,*">
-            <c:AvatarView x:Name="Avatar" Width="44" Height="44" Margin="0,0,14,0" VerticalAlignment="Center" />
-            <TextBlock x:Name="SenderText" Grid.Column="1" VerticalAlignment="Center" LineHeight="21" />
-        </Grid>
+        <TextBlock x:Name="SenderText" LineHeight="21" />
 
         <TextBlock x:Name="NameText" Classes="title" Margin="0,20,0,0" MaxLines="3" TextTrimming="CharacterEllipsis" />
         <TextBlock x:Name="DetailText" Classes="dim num" FontSize="15" Margin="0,5,0,0" />

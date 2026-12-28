@@ -244,25 +244,4 @@ public sealed class TransferSender
             : new InvalidDataException().Because(TransferFailureCode.UnexpectedMessage, msg.Type);
     }
 
-    /// <summary>Karşı cihazın özel avatar fotoğrafını çeker (yoksa/preset ise null).</summary>
-    public async Task<byte[]?> FetchAvatarAsync(DeviceInfo target, CancellationToken ct)
-    {
-        PeerConnection connection = await _connector.ConnectAnyAsync(target, [], ct).ConfigureAwait(false);
-        await using var channel = new JsonChannel(connection.Stream);
-
-        await channel.SendAsync(MessageTypes.Hello, new HelloMessage(
-            ProtocolConstants.ProtocolVersion, ConnectionPurpose.Avatar, _deviceId, _deviceName()), ct)
-            .ConfigureAwait(false);
-
-        ReceivedMessage? msg = await channel.ReceiveAsync(ct).ConfigureAwait(false);
-        if (msg is null || msg.Type != MessageTypes.Avatar)
-            return null;
-
-        AvatarMessage avatar = msg.As<AvatarMessage>();
-        if (avatar.PngBase64 is null)
-            return null;
-
-        byte[] png = Convert.FromBase64String(avatar.PngBase64);
-        return png.Length <= AvatarTags.MaxImageBytes ? png : null;
-    }
 }

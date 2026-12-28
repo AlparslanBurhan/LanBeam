@@ -1,5 +1,3 @@
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using LanBeam.Core.Models;
 using LanBeam.Core.Network;
 using LanBeam.Core.Security;
@@ -11,7 +9,6 @@ namespace LanBeam.Ui.ViewModels;
 public sealed class DeviceItemViewModel(DeviceInfo device) : ObservableObject
 {
     private bool _isTrusted, _isSelected, _isOnline = true;
-    private Bitmap? _avatarImage;
 
     /// <summary>Eşleşmiş ama şu an ağda görünmeyen cihaz.</summary>
     public static DeviceItemViewModel Absent(TrustedDevice device) => new(new DeviceInfo
@@ -41,16 +38,11 @@ public sealed class DeviceItemViewModel(DeviceInfo device) : ObservableObject
     public bool IsOnline { get => _isOnline; set { if (Set(ref _isOnline, value)) RaiseAll(); } }
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 
-    /// <summary>Özel fotoğraf (indirildiyse); yoksa hazır simge gösterilir.</summary>
-    public Bitmap? AvatarImage { get => _avatarImage; set => Set(ref _avatarImage, value); }
-    public Geometry PresetIcon => AvatarPalette.ForDevice(Device.AvatarTag, Device.DeviceId).Icon;
-    public IBrush PresetBrush => AvatarPalette.ForDevice(Device.AvatarTag, Device.DeviceId).Brush;
-
     public void Update(DeviceInfo device)
     {
         DeviceInfo old = Device;
         Device = device;
-        if (old.Name != device.Name || old.AvatarTag != device.AvatarTag ||
+        if (old.Name != device.Name ||
             !old.Paths.Select(p => p.Local.Kind).SequenceEqual(device.Paths.Select(p => p.Local.Kind)))
             RaiseAll();
     }

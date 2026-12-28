@@ -26,7 +26,6 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         WindowsOnly.IsVisible = OperatingSystem.IsWindows();
-        BuildPresets();
         LoadSettings();
         App.Node.TrustedDevices.Changed += () => Dispatcher.UIThread.Post(RefreshTrusted);
         Loc.LanguageChanged += RefreshTexts;
@@ -47,7 +46,6 @@ public partial class SettingsView : UserControl
         Choose(ThemeChoices, (int)Look.Settings.Theme);
         Choose(MotionChoices, (int)Look.Settings.Motion);
         RefreshTrusted();
-        RefreshAvatar();
         RefreshTexts();
         RefreshMotionHint();
         _loading = false;
@@ -70,7 +68,6 @@ public partial class SettingsView : UserControl
         // %APPDATA% gibi adlar yalnız Windows'ta anlamlı.
         DataFolderText.IsVisible = OperatingSystem.IsWindows();
         FingerprintText.Text = Loc.Format("Str_FingerprintFormat", App.Node.CertFingerprint);
-        foreach (Control preset in PresetPanel.Children) ToolTip.SetTip(preset, Loc.Get("Str_UseThisAvatar"));
         RefreshContextMenuButton();
     }
 
@@ -130,59 +127,6 @@ public partial class SettingsView : UserControl
         Look.Settings.Motion = (MotionMode)i;
         Look.Settings.Save();
         Look.Apply();
-    }
-
-    // ----- Avatar -----
-
-    private void BuildPresets()
-    {
-        for (int i = 0; i < AvatarPalette.Count; i++)
-        {
-            string id = $"preset:{i}";
-            (Geometry icon, IBrush brush) = AvatarPalette.Get(i);
-            var button = new Button { Classes = { "preset" }, Tag = id, Content = new AvatarView { Width = 34, Height = 34, Glyph = icon, Fill = brush } };
-            button.Click += (_, _) => UseAvatar(id);
-            PresetPanel.Children.Add(button);
-        }
-    }
-
-    private void UseAvatar(string id)
-    {
-        Current.AvatarId = id;
-        Save();
-        App.Node.RefreshAvatar();
-        RefreshAvatar();
-    }
-
-    private void RefreshAvatar()
-    {
-        AvatarPalette.ShowSelf(AvatarPreview);
-        foreach (Control preset in PresetPanel.Children) preset.Classes.Set("chosen", Equals(preset.Tag, App.Node.AvatarTag));
-    }
-
-    private async void PickPhoto_Click(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this) is not { } top) return;
-        string[] paths = AppFlows.LocalPaths(await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = Loc.Get("Str_PickAvatar"),
-            FileTypeFilter = [new FilePickerFileType(Loc.Get("Str_Images"))
-            {
-                Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp"],
-                AppleUniformTypeIdentifiers = ["public.image"],
-            }],
-        }));
-        if (paths.Length == 0) return;
-
-        try
-        {
-            File.WriteAllBytes(App.Node.CustomAvatarPath, AvatarImageHelper.ProcessToSquarePng(paths[0]));
-            UseAvatar("custom");
-        }
-        catch (Exception ex)
-        {
-            await MessageWindow.ShowAsync(Loc.Get("Str_Avatar"), Loc.Format("Str_PhotoFailedFormat", ex.Message));
-        }
     }
 
     // ----- Alma ve aktarım -----

@@ -37,7 +37,7 @@ public interface ITransfer
 /// <summary>Arayüz ile çekirdek arasındaki sınır; --demo ağa dokunmadan bunun yerine geçer.</summary>
 public interface ILanSession : IDisposable
 {
-    /// <summary>Ayarlar, güven listesi ve avatar için. Demo'da başlatılmamış, geçici klasörlü bir düğümdür.</summary>
+    /// <summary>Ayarlar ve güven listesi için. Demo'da başlatılmamış, geçici klasörlü bir düğümdür.</summary>
     LanBeamNode Node { get; }
     bool IsDemo { get; }
     IReadOnlyList<LocalLink> Links { get; }

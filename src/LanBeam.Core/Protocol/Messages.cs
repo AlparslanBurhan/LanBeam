@@ -19,7 +19,6 @@ public static class MessageTypes
     public const string Accept = "accept";
     public const string Reject = "reject";
 
-    public const string Avatar = "avatar";
     public const string Progress = "progress";
     public const string Resend = "resend";
     public const string Complete = "complete";
@@ -33,7 +32,6 @@ public static class ConnectionPurpose
 {
     public const string Control = "control";
     public const string Data = "data";
-    public const string Avatar = "avatar";
     /// <summary>Kontrol bağlantısını taşıyan yol koptu; süren oturuma başka yoldan yenisi bağlanıyor.</summary>
     public const string Reattach = "reattach";
 }
@@ -119,6 +117,3 @@ public static class PeerFailureCodes
     public const string PairingBusy = "pairing-busy";
     public const string IncompatibleVersion = "incompatible-version";
 }
-
-/// <summary>Avatar yanıtı: özel fotoğraf varsa PNG bayları, yoksa yalnızca etiket.</summary>
-public sealed record AvatarMessage(string Tag, string? PngBase64);
