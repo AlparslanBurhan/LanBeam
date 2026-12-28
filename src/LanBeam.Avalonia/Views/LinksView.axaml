@@ -4,94 +4,86 @@
              xmlns:c="using:LanBeam.Ui.Controls"
              x:Class="LanBeam.Ui.Views.LinksView"
              x:DataType="vm:LinksViewModel">
-    <ScrollViewer Classes="page">
-        <StackPanel MaxWidth="860" Margin="32,20,32,32">
-            <TextBlock Classes="title" Text="{DynamicResource Str_LinksTitle}" />
+    <ScrollViewer x:Name="Page" Classes="page">
+        <!-- Sorun gider satırı sayfa kısayken altta durur, uzayınca içeriği izler. -->
+        <Grid RowDefinitions="Auto,*,Auto,Auto" MaxWidth="966" MinHeight="{Binding #Page.Viewport.Height}">
+            <StackPanel Margin="48,20,48,0">
+                <TextBlock Classes="title" Text="{DynamicResource Str_LinksTitle}" MinHeight="48" Padding="0,8,0,0" />
 
-            <TextBlock Classes="dim" Text="{DynamicResource Str_NoLinks}" IsVisible="{Binding NoLinks}" Margin="0,16,0,0" />
-            <ItemsControl ItemsSource="{Binding Links}" Margin="0,10,0,0">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:LinkRow">
-                        <StackPanel>
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,13">
-                                <c:SampleBeam Lane="{Binding Sample}" VerticalAlignment="Top" Margin="0,2,18,0" />
-                                <StackPanel Grid.Column="1" Spacing="2">
-                                    <TextBlock Classes="strong" Text="{Binding KindText}" />
-                                    <TextBlock Classes="dim" Text="{Binding Name}" />
-                                    <TextBlock Classes="dim" Text="{Binding Devices}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Spacing="2" Margin="16,0,0,0">
-                                    <TextBlock Classes="num strong" Text="{Binding Speed}" TextAlignment="Right" />
-                                    <TextBlock Classes="dim num" Text="{Binding Address}" TextAlignment="Right" />
-                                </StackPanel>
-                            </Grid>
-                            <Border Classes="rule" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Links}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LinkRow">
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,13" Background="Transparent" ToolTip.Tip="{Binding Adapter}">
+                                <Grid ColumnDefinitions="44,*,Auto">
+                                    <c:LaneGlyph Kind="{Binding Kind}" HorizontalAlignment="Left" />
+                                    <StackPanel Grid.Column="1" Spacing="3">
+                                        <TextBlock Classes="strong" Text="{Binding KindText}" />
+                                        <TextBlock Classes="dim num" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Classes="num strong" Text="{Binding Speed}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,16" IsVisible="{Binding NoLinks}">
+                    <TextBlock Text="{DynamicResource Str_NoLinks}" />
+                </Border>
 
-            <TextBlock Classes="heading" Text="{DynamicResource Str_PathModeTitle}" Margin="0,30,0,12" />
-            <Grid ColumnDefinitions="*,12,*,12,*">
-                <RadioButton Classes="choice" GroupName="PathMode" IsChecked="{Binding IsAuto}">
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="strong" Text="{DynamicResource Str_PathMode_Auto}" />
-                        <TextBlock Classes="dim" Text="{DynamicResource Str_PathMode_Auto_Hint}" />
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton Grid.Column="2" Classes="choice" GroupName="PathMode" IsChecked="{Binding IsFastestOnly}">
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="strong" Text="{DynamicResource Str_PathMode_FastestOnly}" />
-                        <TextBlock Classes="dim" Text="{DynamicResource Str_PathMode_FastestOnly_Hint}" />
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton Grid.Column="4" Classes="choice" GroupName="PathMode" IsChecked="{Binding IsCombined}">
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="strong" Text="{DynamicResource Str_PathMode_Combined}" />
-                        <TextBlock Classes="dim" Text="{DynamicResource Str_PathMode_Combined_Hint}" />
-                    </StackPanel>
-                </RadioButton>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,16">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="strong" Text="{DynamicResource Str_PathModeTitle}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="seg" Margin="16,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton GroupName="PathMode" IsChecked="{Binding IsAuto}" Content="{DynamicResource Str_PathMode_Auto}" ToolTip.Tip="{DynamicResource Str_PathMode_Auto_Hint}" />
+                                <RadioButton GroupName="PathMode" IsChecked="{Binding IsFastestOnly}" Content="{DynamicResource Str_PathMode_FastestOnly}" ToolTip.Tip="{DynamicResource Str_PathMode_FastestOnly_Hint}" />
+                                <RadioButton GroupName="PathMode" IsChecked="{Binding IsCombined}" Content="{DynamicResource Str_PathMode_Combined}" ToolTip.Tip="{DynamicResource Str_PathMode_Combined_Hint}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <Grid x:Name="TroubleRow" Grid.Row="2" ColumnDefinitions="*,Auto" Margin="48,12,48,28">
+                <TextBlock Text="{DynamicResource Str_TroubleQuestion}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{Binding CheckText}" IsEnabled="{Binding CanCheck}" Click="Check_Click" Margin="16,0,0,0" />
             </Grid>
 
-            <Grid x:Name="Troubleshoot" ColumnDefinitions="*,Auto" Margin="0,38,0,0">
-                <TextBlock Classes="title" Text="{DynamicResource Str_TroubleshootTitle}" VerticalAlignment="Center" />
-                <Button Grid.Column="1" Content="{DynamicResource Str_RunCheck}" IsEnabled="{Binding CanCheck}" Click="Check_Click" />
-            </Grid>
-            <TextBlock Classes="dim" Text="{Binding Status}" IsVisible="{Binding HasStatus}" Margin="0,12,0,0" />
-
-            <ItemsControl ItemsSource="{Binding Results}" Margin="0,8,0,0">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:DiagnosticRow">
-                        <StackPanel>
-                            <Grid ColumnDefinitions="38,18,*" Margin="0,18">
-                                <Panel VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,2,0,0" Background="Transparent"
-                                       ToolTip.Tip="{Binding SeverityText}" AutomationProperties.Name="{Binding SeverityText}">
-                                    <Path Classes="icon" Data="{StaticResource IconProblem}" Stroke="{StaticResource Problem}" IsVisible="{Binding IsProblem}" />
-                                    <Path Classes="icon" Data="{StaticResource IconWarning}" Stroke="{StaticResource Warning}" IsVisible="{Binding IsWarning}" />
-                                    <Path Classes="icon" Data="{StaticResource IconInfo}" Stroke="{StaticResource InkDim}" IsVisible="{Binding IsInfo}" />
-                                    <Path Classes="icon" Data="{StaticResource IconCheck}" Stroke="{StaticResource Good}" IsVisible="{Binding IsOk}" />
-                                </Panel>
-                                <StackPanel Grid.Column="2" Spacing="8" MaxWidth="660" HorizontalAlignment="Left">
-                                    <TextBlock Classes="heading" Text="{Binding Title}" />
-                                    <TextBlock Classes="dim" FontSize="14" LineHeight="21" Text="{Binding Intro}" IsVisible="{Binding HasIntro}" />
-                                    <ItemsControl ItemsSource="{Binding Steps}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:DiagnosticStep">
-                                                <Grid ColumnDefinitions="24,*" Margin="0,3">
-                                                    <TextBlock Classes="num strong" Text="{Binding Number}" LineHeight="21" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Text}" LineHeight="21" />
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <Button Content="{Binding FixText}" IsVisible="{Binding HasFix}" Click="Fix_Click" Margin="0,4,0,0" />
-                                </StackPanel>
-                            </Grid>
-                            <Border Classes="rule" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
+            <StackPanel Grid.Row="3" Margin="48,0,48,28" IsVisible="{Binding IsTroubleshooting}">
+                <TextBlock Classes="dim" FontSize="15" Text="{Binding Status}" IsVisible="{Binding HasStatus}" />
+                <ItemsControl ItemsSource="{Binding Results}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DiagnosticRow">
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,16">
+                                <Grid ColumnDefinitions="44,*">
+                                    <Panel VerticalAlignment="Top" HorizontalAlignment="Left" Margin="7,2,0,0" Background="Transparent"
+                                           ToolTip.Tip="{Binding SeverityText}" AutomationProperties.Name="{Binding SeverityText}">
+                                        <Path Classes="icon" Data="{StaticResource IconProblem}" Stroke="{DynamicResource Problem}" IsVisible="{Binding IsProblem}" />
+                                        <Path Classes="icon" Data="{StaticResource IconWarning}" Stroke="{DynamicResource Warning}" IsVisible="{Binding IsWarning}" />
+                                        <Path Classes="icon" Data="{StaticResource IconInfo}" Stroke="{DynamicResource InkDim}" IsVisible="{Binding IsInfo}" />
+                                        <Path Classes="icon" Data="{StaticResource IconCheck}" Stroke="{DynamicResource Good}" IsVisible="{Binding IsOk}" />
+                                    </Panel>
+                                    <StackPanel Grid.Column="1" Spacing="8" MaxWidth="660" HorizontalAlignment="Left">
+                                        <TextBlock Classes="strong" Text="{Binding Title}" />
+                                        <TextBlock Foreground="{DynamicResource InkDim}" LineHeight="22" Text="{Binding Intro}" IsVisible="{Binding HasIntro}" />
+                                        <ItemsControl ItemsSource="{Binding Steps}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:DiagnosticStep">
+                                                    <Grid ColumnDefinitions="24,*" Margin="0,3">
+                                                        <TextBlock Classes="num strong" Foreground="{DynamicResource Accent}" Text="{Binding Number}" LineHeight="22" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Text}" LineHeight="22" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button Classes="small" Content="{Binding FixText}" IsVisible="{Binding HasFix}" Click="Fix_Click" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Grid>
     </ScrollViewer>
 </UserControl>

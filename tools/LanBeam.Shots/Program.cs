@@ -1,17 +1,10 @@
-// Ekran görüntüsü üretici: dotnet run --project tools/LanBeam.Shots -- <çıktı klasörü>
+// Ekran görüntüsü üretici: dotnet run --project tools/LanBeam.Shots -- <çıktı klasörü> [ad süzgeci]
 // Uygulama simgesi:         dotnet run --project tools/LanBeam.Shots -- --icon src/LanBeam.Avalonia/Assets
+// Zaman sabittir: sahne her karede verilen ana çizilir, bu yüzden aynı komut aynı görüntüyü üretir.
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Input;
-using Avalonia.Input.Raw;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform.Storage;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using LanBeam.Core.Network;
+using LanBeam.Shots;
 using LanBeam.Ui;
-using LanBeam.Ui.Controls;
 using LanBeam.Ui.Localization;
 using LanBeam.Ui.Session;
 using LanBeam.Ui.Views;
@@ -25,180 +18,116 @@ AppBuilder.Configure<App>()
 if (args is ["--icon", ..])
 {
     AppIcon.Write(Path.GetFullPath(args[1]));
-    return;
+    return 0;
 }
 
-BeamView.FixedPhase = 0.35;
-CheckDiagnosticTexts();
+var studio = new Studio(Path.GetFullPath(args.Length > 0 ? args[0] : "shots"), args.Length > 1 ? args[1] : null);
+Checks.DiagnosticTexts(studio);
 
-string output = Path.GetFullPath(args.Length > 0 ? args[0] : "shots");
-Directory.CreateDirectory(output);
-
+// 1. Her sayfa: iki dil, iki tema, iki boyut.
 foreach (string language in new[] { "tr", "en" })
-{
-    foreach (string scenario in DemoSession.Scenarios)
-        Main(language, scenario, Section.Devices, $"ana-{scenario}");
-    Main(language, "dual", Section.Transfers, "aktarimlar");
-    Main(language, "dropped", Section.Transfers, "aktarimlar-kopan");
-    Main(language, "usb4", Section.Transfers, "aktarimlar-bos");
-    Main(language, "dual", Section.Links, "baglantilar");
-    Main(language, "wifi", Section.Links, "baglantilar-sorun", tall: true);
-    Main(language, "dropped", Section.Links, "tani-hepsi", tall: true);
-    Main(language, "usb4", Section.Settings, "ayarlar", tall: true);
-    foreach ((string scenario, Section section, string name) in new[]
-    {
-        ("stress", Section.Devices, "ana-uzun"), ("stress", Section.Transfers, "aktarimlar-uzun"), ("stress", Section.Links, "baglantilar-uzun"),
-        ("dual", Section.Devices, "ana-dual"), ("dropped", Section.Devices, "ana-dropped"), ("empty", Section.Devices, "ana-empty"),
-        ("dropped", Section.Transfers, "aktarimlar"), ("dual", Section.Links, "baglantilar"), ("usb4", Section.Settings, "ayarlar"),
-    })
-        Main(language, scenario, section, $"kucuk-{name}", small: true);
+    foreach (bool day in new[] { false, true })
+        foreach (bool small in new[] { false, true })
+        {
+            string suffix = $"{(small ? "-kucuk" : "")}{(day ? "-gun" : "")}-{language}";
+            void Page(string name, string scenario, double seconds, Action<Take>? then = null)
+            {
+                if (studio.Skips(name + suffix)) return;
+                using Take take = studio.Open(scenario, language, day, small ? new Size(760, 500) : new Size(1000, 660));
+                take.Run(seconds);
+                then?.Invoke(take);
+                take.Save(name + suffix);
+            }
 
-    Dialog(language, "teklif", () => new IncomingOfferWindow(DemoSession.SampleOffer()));
-    Dialog(language, "pin-goster", () => new PairingPinWindow(DemoSession.SamplePrompt()));
-    Dialog(language, "pin-kimlik-degisti", () => new PairingPinWindow(DemoSession.SamplePrompt(changed: true)));
-    Dialog(language, "pin-gir", () => new PinEntryWindow(language == "en" ? "Studio" : "Stüdyo", 2));
-    Dialog(language, "gonder-sec", () => new SendPickerWindow([@"D:\Video\cekim-01.mov", @"D:\Video\cekim-02.mov"]));
-    Dialog(language, "ileti", () => new MessageWindow(Loc.Get("Str_FirewallTitle"), Loc.Get("Str_FirewallPrompt"),
-        Loc.Get("Str_FirewallAdd"), Loc.Get("Str_NotNow")));
+            Page("ana-bos", "empty", 1);
+            Page("ana-hazir", "find", 8);
+            Page("ana-cihazlar", "devices", 5);
+            Page("ana-liste", "devices", 5, t => t.OpenList());
+            Page("ana-aktarim", "transfer", 9);
+            Page("ana-bitti", "transfer", 20);
+            Page("ana-kopan", "drop", 6);
+            Page("ana-alma", "receive", 5);
+            Page("ana-yanitsiz", "silent", 8);
+            Page("ana-uzun", "stress", 5);
+            Page("ana-uzun-liste", "stress", 5, t => t.OpenList());
+            Page("aktarimlar", "several", 5, t => t.Go(Section.Transfers));
+            Page("aktarimlar-bos", "devices", 5, t => t.Go(Section.Transfers));
+            Page("aktarimlar-uzun", "stress", 5, t => t.Go(Section.Transfers));
+            Page("baglantilar", "devices", 5, t => t.Go(Section.Links));
+            Page("baglantilar-uzun", "stress", 5, t => t.Go(Section.Links));
+            Page("ayarlar", "devices", 5, t => t.Go(Section.Settings));
+            if (small) continue;
+            Page("ayarlar-tamami", "devices", 5, t => { t.Go(Section.Settings); t.FitPage(); });
+            Page("sorun-gider", "silent", 8, t => { t.Go(Section.Links); t.Troubleshoot(); t.FitPage(); });
+            if (!day) Page("sorun-gider-hepsi", "stress", 5, t => { t.Go(Section.Links); t.Troubleshoot(); t.FitPage(); });
+
+            void Dialog(string name, Func<Avalonia.Controls.Window> create)
+            {
+                if (!studio.Skips(name + suffix)) studio.Dialog(name + suffix, language, day, create);
+            }
+            Dialog("teklif", () => new IncomingOfferWindow(DemoSession.SampleOffer()));
+            Dialog("pin-goster", () => new PairingPinWindow(DemoSession.SamplePrompt()));
+            Dialog("pin-kimlik-degisti", () => new PairingPinWindow(DemoSession.SamplePrompt(changed: true)));
+            Dialog("pin-gir", () => new PinEntryWindow(language == "en" ? "Living room" : "Salon", 2));
+            Dialog("gonder-sec", () => new SendPickerWindow([@"D:\Video\cekim-01.mov", @"D:\Video\cekim-02.mov"]));
+            Dialog("ileti", () => new MessageWindow(Loc.Get("Str_FirewallTitle"), Loc.Get("Str_FirewallPrompt"),
+                Loc.Get("Str_FirewallAdd"), Loc.Get("Str_NotNow")));
+        }
+
+// 2. Farklı en-boy oranları.
+foreach ((string name, Size size) in new[] { ("genis", new Size(1920, 1040)), ("yuksek", new Size(800, 1000)), ("yayvan", new Size(1700, 600)) })
+    foreach (string scenario in new[] { "devices", "drop" })
+        if (!studio.Skips($"boyut-{name}-{scenario}"))
+        {
+            using Take take = studio.Open(scenario, "tr", false, size);
+            take.Run(5.5);
+            take.Save($"boyut-{name}-{scenario}");
+        }
+
+// 3. Hareketlerin ara kareleri; ad, olaydan sonra geçen ms.
+void Motion(string name, string scenario, double eventAt, int[] frames, Action<Take>? cue = null)
+{
+    foreach (bool day in new[] { false, true })
+        if (!studio.Skips($"hareket-{name}"))
+        {
+            using Take take = studio.Open(scenario, "tr", day, new Size(1000, 660));
+            take.Run(eventAt);
+            cue?.Invoke(take);
+            double at = 0;
+            foreach (int ms in frames)
+            {
+                take.Run((ms - at) / 1000);
+                at = ms;
+                take.Save($"hareket-{name}{(day ? "-gun" : "")}-{ms:0000}", check: false);
+            }
+        }
 }
-CheckDrop();
-CheckDockScroll();
-Console.WriteLine($"Tamam: {output}");
-return;
-
-DemoSession Attach(string language, string scenario)
-{
-    var demo = new DemoSession(scenario, language) { Instant = true };
-    App.Attach(demo);
-    demo.Start();
-    // Birkaç saniyelik akış: hızlar ölçülmüş görünsün.
-    for (int i = 0; i < 8; i++)
+Motion("arama", "empty", 0, [0, 500, 1000, 1500, 2100, 3000, 4000, 5000]);
+Motion("bulundu", "find", 3, [100, 300, 500, 700, 1000, 1300, 1420, 1500, 1800, 1900, 2050, 2300, 2800]);
+Motion("acilis", "devices", 0, [100, 600, 1000, 1500, 2000, 2600]);
+Motion("kayboldu", "lost", 3, [100, 250, 450, 700, 900, 1400]);
+Motion("sondu", "silent", 3, [100, 250, 450, 900, 1800]);
+Motion("degistir", "switch", 3, [150, 350, 550, 800, 1000, 1200, 1300, 1900]);
+Motion("aktarim", "transfer", 3, [100, 300, 500, 700, 1200, 4300, 7000, 9100, 9300, 9600, 10400]);
+Motion("kopma", "drop", 4, [50, 150, 300, 1400, 5050, 5200, 5350, 5500, 6000]);
+Motion("alma", "receive", 3, [0, 200, 400]);
+Motion("sayfa", "devices", 4, [100, 200, 300, 400, 550, 650], t => t.Go(Section.Links, settle: false));
+Motion("donus", "drop", 2, [600, 700, 800, 900, 1000, 1200], t => { t.Go(Section.Links); t.Go(Section.Send, settle: false); });
+if (!studio.Skips("durgun"))
+    foreach (string scenario in new[] { "empty", "devices", "drop", "silent" })
     {
-        App.MainVm.TickAs(0.5);
-        demo.Advance(0.5);
+        using Take take = studio.Open(scenario, "tr", false, new Size(1000, 660), motion: false);
+        take.Run(6);
+        take.Save($"durgun-{scenario}");
     }
-    App.MainVm.TickAs(0.5);
-    return demo;
-}
 
-void Main(string language, string scenario, Section section, string name, bool small = false, bool tall = false)
+// 4. Davranış denetimleri.
+if (args.Length < 2 || args[1] == "denetim")
 {
-    using DemoSession demo = Attach(language, scenario);
-    var window = new MainWindow();
-    if (small) (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
-    window.Show();
-    window.Show(section);
-    Settle();
-    if (tall && window.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(s => s.Classes.Contains("page") && s.IsEffectivelyVisible) is { } page)
-    {
-        window.Height = page.Extent.Height + 48;
-        Settle();
-    }
-    Save(window, $"{name}-{language}");
-    ReportClipping(window, $"{name}-{language}");
-    App.Node.Settings.Current.MinimizeToTray = true;
-    window.Hide();
+    Checks.Continuity(studio);
+    Checks.Drop(studio);
+    Checks.Keyboard(studio);
+    Checks.Selection(studio);
 }
-
-void Dialog(string language, string name, Func<Window> create)
-{
-    using DemoSession demo = Attach(language, "usb4");
-    Window window = create();
-    window.Show();
-    Settle();
-    Save(window, $"{name}-{language}");
-    ReportClipping(window, $"{name}-{language}");
-    window.Hide();
-}
-
-void Settle()
-{
-    for (int i = 0; i < 4; i++)
-    {
-        Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-    }
-}
-
-void Save(Window window, string name)
-{
-    using WriteableBitmap? frame = window.CaptureRenderedFrame();
-    frame?.Save(Path.Combine(output, name + ".png"));
-}
-
-// Bırakılan dosya imlecin altındaki karta, kart yoksa ışındaki cihaza gitmeli.
-void CheckDrop()
-{
-    using DemoSession demo = Attach("tr", "usb4");
-    var window = new MainWindow();
-    window.Show();
-    Settle();
-    var stage = window.GetVisualDescendants().OfType<DevicesView>().Single();
-    var dock = stage.GetVisualDescendants().OfType<ListBox>().Single();
-    var data = new DataTransfer();
-    IStorageFile file = window.StorageProvider.TryGetFileFromPathAsync(typeof(App).Assembly.Location).GetAwaiter().GetResult()
-        ?? throw new InvalidOperationException("Deneme dosyası açılamadı.");
-    data.Add(DataTransferItem.CreateFile(file));
-
-    Point card = dock.ContainerFromIndex(1)!.TranslatePoint(new Point(40, 20), window)!.Value;
-    Point strip = dock.TranslatePoint(new Point(dock.Bounds.Width - 20, 20), window)!.Value;
-    foreach ((string where, Point at, string expected) in new[]
-        { ("kart", card, "demo-laptop"), ("sahne", new Point(500, 120), "demo-studio"), ("şerit boşluğu", strip, "demo-studio") })
-    {
-        window.Show(Section.Devices);
-        App.MainVm.SelectedDevice = App.MainVm.Devices[0];
-        Settle();
-        window.DragDrop(at, RawDragEventType.DragEnter, data, DragDropEffects.Copy, RawInputModifiers.None);
-        window.DragDrop(at, RawDragEventType.DragOver, data, DragDropEffects.Copy, RawInputModifiers.None);
-        Settle();
-        if (where == "kart") Save(window, "surukle-tr");
-        int before = App.MainVm.Transfers.Count;
-        window.DragDrop(at, RawDragEventType.Drop, data, DragDropEffects.Copy, RawInputModifiers.None);
-        Settle();
-        string? got = App.MainVm.Transfers.Count > before ? App.MainVm.Transfers[0].Transfer.PeerDeviceId : null;
-        Console.WriteLine($"{(got == expected ? "TAMAM" : "HATA")} bırakma, {where}: {got ?? "gönderilmedi"}");
-    }
-    window.Hide();
-}
-
-// Şeride sığmayan cihaza kaydırarak ulaşılabilmeli.
-void CheckDockScroll()
-{
-    using DemoSession demo = Attach("tr", "stress");
-    var window = new MainWindow { Width = 760, Height = 500 };
-    window.Show();
-    Settle();
-    var dock = window.GetVisualDescendants().OfType<DevicesView>().Single().GetVisualDescendants().OfType<ListBox>().Single();
-    var scroll = dock.GetVisualDescendants().OfType<ScrollViewer>().First();
-    scroll.Offset = new Vector(scroll.Extent.Width, 0);
-    Settle();
-    Control last = dock.ContainerFromIndex(2)!;
-    double right = last.TranslatePoint(new Point(last.Bounds.Width, 0), window)!.Value.X;
-    bool ok = scroll.Extent.Width > scroll.Viewport.Width && right <= window.Width;
-    Console.WriteLine($"{(ok ? "TAMAM" : "HATA")} şerit kaydırma: içerik {scroll.Extent.Width:0}, görünen {scroll.Viewport.Width:0}, son kartın sağı {right:0}");
-    Save(window, "kucuk-serit-kaydirildi-tr");
-    window.Hide();
-}
-
-// Metin kendi alanından büyükse ya da pencere dışına taşıyorsa bildir.
-void ReportClipping(Window window, string name)
-{
-    foreach (TextBlock text in window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)))
-    {
-        bool cut = text.TextLayout.Height > text.Bounds.Height + 1 || text.TextLayout.WidthIncludingTrailingWhitespace > text.Bounds.Width + 6;
-        Point? at = text.TranslatePoint(default, window);
-        bool scrolls = text.FindAncestorOfType<ScrollViewer>() is not null;
-        bool outside = at is { } p && (p.X < 0 || p.X + text.Bounds.Width > window.Bounds.Width + 1 ||
-                                       (!scrolls && (p.Y < 0 || p.Y + text.Bounds.Height > window.Bounds.Height + 1)));
-        if (cut || outside) Console.WriteLine($"TAŞMA {name}: \"{text.Text}\" {text.Bounds} yer {at}");
-    }
-}
-
-// Her tanı kodunun iki dilde de başlığı ve gövdesi olmalı.
-static void CheckDiagnosticTexts()
-{
-    foreach (var field in typeof(DiagnosticCodes).GetFields())
-        foreach (string part in new[] { "Title", "Body" })
-            if (!Loc.Has($"Str_Diag_{field.GetValue(null)}_{part}"))
-                Console.WriteLine($"EKSİK METİN: {field.Name} {part}");
-}
+Console.WriteLine($"{(studio.Problems == 0 ? "Tamam" : $"{studio.Problems} SORUN")}: {studio.Folder}");
+return studio.Problems == 0 ? 0 : 1;

@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LanBeam.Ui.ViewModels"
+             xmlns:c="using:LanBeam.Ui.Controls"
+             x:Class="LanBeam.Ui.Views.StageView"
+             x:DataType="vm:MainViewModel"
+             DragDrop.AllowDrop="True" Background="Transparent">
+    <Panel>
+        <!-- Gökyüzündeki metinler; yerleri ve opaklıkları sahneden gelir (Sync). -->
+        <Panel x:Name="Sky">
+            <StackPanel x:Name="HeadPanel" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
+                <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Center">
+                    <TextBlock x:Name="BigText" Classes="num oneline" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="UnitText" Grid.Column="1" Classes="oneline" FontWeight="SemiBold" LetterSpacing="-0.4" VerticalAlignment="Bottom" />
+                </Grid>
+                <TextBlock x:Name="SubText" Classes="num oneline" TextAlignment="Center" Margin="0,8,0,0" />
+            </StackPanel>
+            <Canvas x:Name="Names">
+                <Panel x:Name="SelfBox" Height="40">
+                    <TextBlock x:Name="SelfText" Classes="strong oneline" Text="{Binding SelfName}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               ToolTip.Tip="{Binding SelfName}" />
+                </Panel>
+                <Panel x:Name="PeerBox" Height="40">
+                    <Button x:Name="PeerButton" Classes="bare sky" HorizontalAlignment="Center" Click="Peer_Click">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <TextBlock x:Name="PeerText" Classes="oneline" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="num" Text="{Binding Stage.MoreText}" IsVisible="{Binding Stage.HasMore}" VerticalAlignment="Center" Margin="7,0,0,0" />
+                            <Path Grid.Column="2" IsVisible="{Binding Stage.HasChoices}" Data="M1,1 L5.5,5.5 L10,1" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                                  Stroke="{Binding #PeerButton.Foreground}" VerticalAlignment="Center" Margin="9,2,0,0" />
+                        </Grid>
+                    </Button>
+                </Panel>
+            </Canvas>
+        </Panel>
+
+        <!-- Altlık: toprağın üstünde -->
+        <Panel x:Name="Footer" VerticalAlignment="Bottom">
+            <Panel x:Name="FooterContent" DataContext="{Binding Stage}" x:DataType="vm:StageViewModel" VerticalAlignment="Center">
+
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsEmpty}">
+                    <StackPanel Spacing="5" VerticalAlignment="Center">
+                        <TextBlock Classes="heading" Text="{DynamicResource Str_OpenOther}" />
+                        <TextBlock Classes="dim" FontSize="15" LineHeight="21" Text="{DynamicResource Str_SearchingDevicesHint}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="{DynamicResource Str_OpenTroubleshoot}" Click="Troubleshoot_Click" Margin="16,0,0,0" />
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding IsReady}">
+                    <TextBlock Classes="heading" Text="{DynamicResource Str_DropFiles}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="primary" Content="{DynamicResource Str_SendFiles}" Click="SendFiles_Click" Margin="16,0,0,0" />
+                    <Button Grid.Column="2" Content="{DynamicResource Str_SendFolder}" Click="SendFolder_Click" Margin="12,0,0,0" />
+                </Grid>
+
+                <StackPanel IsVisible="{Binding IsSilent}" Spacing="14">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="5" VerticalAlignment="Center">
+                            <TextBlock Classes="heading" Text="{Binding SilentHint}" />
+                            <TextBlock Classes="dim" FontSize="15" LineHeight="21" Text="{DynamicResource Str_SearchingDevicesHint}" IsVisible="{Binding !HasCableHint}" />
+                        </StackPanel>
+                        <Button x:Name="RecheckButton" Grid.Column="1" Classes="primary" Content="{DynamicResource Str_RunCheck}" Click="Recheck_Click" Margin="16,0,0,0" />
+                    </Grid>
+                    <WrapPanel IsVisible="{Binding HasCableHint}">
+                        <WrapPanel.Styles>
+                            <Style Selector="TextBlock"><Setter Property="Margin" Value="0,0,30,0" /></Style>
+                            <Style Selector="Run.n"><Setter Property="Foreground" Value="{DynamicResource Accent}" /><Setter Property="FontWeight" Value="Bold" /></Style>
+                        </WrapPanel.Styles>
+                        <TextBlock><Run Classes="n" Text="1  " /><Run Text="{DynamicResource Str_SilentStep1}" /></TextBlock>
+                        <TextBlock><Run Classes="n" Text="2  " /><Run Text="{DynamicResource Str_SilentStep2}" /></TextBlock>
+                        <TextBlock><Run Classes="n" Text="3  " /><Run Text="{DynamicResource Str_SilentStep3}" /></TextBlock>
+                    </WrapPanel>
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding HasTransfer}" Spacing="14">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+                        <TextBlock Classes="heading oneline" Text="{Binding Transfer.Title}" ToolTip.Tip="{Binding Transfer.Title}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="heading num" Text="{Binding Transfer.PercentText}" IsVisible="{Binding !IsOver}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                        <TextBlock Grid.Column="1" Classes="heading oneline" Classes.warn="{Binding IsFailed}" Text="{Binding ResultText}" ToolTip.Tip="{Binding ResultText}"
+                                   IsVisible="{Binding IsOver}" MaxWidth="380" VerticalAlignment="Center" Margin="16,0,0,0" />
+                        <Panel Grid.Column="2">
+                            <Button Content="{DynamicResource Str_Pause}" Command="{Binding Transfer.PauseCommand}" IsVisible="{Binding Transfer.CanPause, FallbackValue=False}" Margin="12,0,0,0" />
+                            <Button Classes="primary" Content="{DynamicResource Str_Resume}" Command="{Binding Transfer.ResumeCommand}" IsVisible="{Binding Transfer.CanResume, FallbackValue=False}" Margin="12,0,0,0" />
+                        </Panel>
+                        <Button Grid.Column="3" Content="{DynamicResource Str_Cancel}" Command="{Binding Transfer.CancelCommand}" IsVisible="{Binding !IsOver}" Margin="12,0,0,0" />
+                        <Button Grid.Column="4" Classes="primary" Content="{DynamicResource Str_NewTransfer}" IsVisible="{Binding IsOver}" Click="NewTransfer_Click" Margin="12,0,0,0" />
+                    </Grid>
+                    <c:SegmentBar Segments="{Binding Transfer.Segments}" Track="{DynamicResource Track}" Height="8" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <ItemsControl ItemsSource="{Binding Lanes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="24" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StageLane">
+                                    <StackPanel Orientation="Horizontal" Spacing="9">
+                                        <c:LaneGlyph Kind="{Binding Kind}" />
+                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource InkDim}" />
+                                        <TextBlock Classes="num strong" Classes.warn="{Binding IsBroken}" Text="{Binding Value}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="LaneBytes" Grid.Column="1" Classes="num" Foreground="{DynamicResource InkDim}" Text="{Binding Transfer.BytesText}" Margin="16,0,0,0" />
+                    </Grid>
+                </StackPanel>
+            </Panel>
+            <TextBlock x:Name="DropText" Classes="heading" IsVisible="False" VerticalAlignment="Center" />
+        </Panel>
+
+        <!-- Cihaz listesi: karşı kıyının adına basınca -->
+        <Panel x:Name="ListLayer" IsVisible="False">
+            <Border x:Name="ListBackdrop" Background="Transparent" />
+            <Border x:Name="ListBox" Background="{DynamicResource Surface}" CornerRadius="14" Padding="8,16,8,8" Width="330"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" BoxShadow="0 16 40 0 #70000000"
+                    KeyboardNavigation.TabNavigation="Cycle">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <StackPanel.Styles>
+                            <Style Selector="Button.device">
+                                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="12,10" />
+                                <Setter Property="FontWeight" Value="Normal" />
+                            </Style>
+                            <Style Selector="Button.device.chosen">
+                                <Setter Property="Background" Value="{DynamicResource Raised}" />
+                            </Style>
+                        </StackPanel.Styles>
+                        <TextBlock Classes="dim" FontSize="13" FontWeight="SemiBold" Text="{DynamicResource Str_NearbyDevices}" Margin="12,0,12,6" IsVisible="{Binding !NoDevices}" />
+                        <ItemsControl x:Name="NearList" ItemsSource="{Binding Devices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DeviceItemViewModel">
+                                    <Button Classes="bare device" Classes.chosen="{Binding IsSelected}" Click="Device_Click" AutomationProperties.Name="{Binding Name}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Classes="strong oneline" Text="{Binding Name}" />
+                                                <TextBlock Classes="dim" FontSize="13" Text="{Binding Detail}" />
+                                            </StackPanel>
+                                            <c:LaneGlyph Grid.Column="1" Kind="{Binding BestKind}" Margin="12,0,0,0" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel IsVisible="{Binding HasAbsent}">
+                            <Border Classes="rule" Margin="12,12" IsVisible="{Binding !NoDevices}" />
+                            <TextBlock Classes="dim" FontSize="13" FontWeight="SemiBold" Text="{DynamicResource Str_PairedAbsent}" Margin="12,0,12,6" />
+                            <ItemsControl x:Name="AbsentList" ItemsSource="{Binding Absent}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DeviceItemViewModel">
+                                        <Button Classes="bare device" Classes.chosen="{Binding IsSelected}" Click="Device_Click" AutomationProperties.Name="{Binding Name}">
+                                            <TextBlock Classes="oneline" FontWeight="Medium" Foreground="{DynamicResource InkDim}" Text="{Binding Name}" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Panel>
+    </Panel>
+</UserControl>

@@ -15,6 +15,8 @@ public sealed class MainViewModel : ObservableObject
     private readonly AvatarCacheService _avatars;
     private readonly DispatcherTimer _ticker;
     private DeviceItemViewModel? _selected;
+    /// <summary>Seçimi kullanıcı yaptı: cihaz kısa süre kaybolsa da başkasına geçilmez.</summary>
+    private bool _picked;
 
     public MainViewModel(ILanSession session, AvatarCacheService avatars)
     {
@@ -46,6 +48,8 @@ public sealed class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(HasFinished));
         };
         Loc.LanguageChanged += RefreshTexts;
+        Look.Changed += Stage.Refresh;
+        RefreshAbsent();
         Links.Refresh();
     }
 
@@ -55,9 +59,11 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<DeviceItemViewModel> Devices { get; } = [];
     public ObservableCollection<TransferItemViewModel> Transfers { get; } = [];
 
+    /// <summary>Eşleşmiş ama şu an görünmeyen cihazlar.</summary>
+    public ObservableCollection<DeviceItemViewModel> Absent { get; } = [];
+
     public bool NoDevices => Devices.Count == 0;
-    /// <summary>Tek cihaz zaten ışının ucunda; seçim şeridi ikinciyle birlikte açılır.</summary>
-    public bool HasSeveralDevices => Devices.Count > 1;
+    public bool HasAbsent => Absent.Count > 0;
     public bool HasTransfers => Transfers.Count > 0;
     public bool NoTransfers => Transfers.Count == 0;
     public bool HasFinished => Transfers.Any(t => t.IsFinished);
@@ -67,15 +73,27 @@ public sealed class MainViewModel : ObservableObject
     public string SelfName => Session.Node.Settings.Current.DeviceName;
     public void SelfChanged() => OnPropertyChanged(nameof(SelfName));
 
+    /// <summary>Sağdaki büyük fener. Aktarım sürerken kendiliğinden değişmez.</summary>
     public DeviceItemViewModel? SelectedDevice
     {
         get => _selected;
-        set
+        private set
         {
-            // Liste, seçili öğe çıkarken null yazar; seçim RemoveDevice'ta yenilenir.
-            if (value is null && Devices.Count > 0) return;
-            if (Set(ref _selected, value)) Stage.Refresh();
+            if (_selected == value) return;
+            if (_selected is not null) _selected.IsSelected = false;
+            if (value is not null) value.IsSelected = true;
+            _selected = value;
+            OnPropertyChanged();
+            Stage.Refresh();
         }
+    }
+
+    /// <summary>Kullanıcının seçimi (uzak fener, liste, gönderim).</summary>
+    public void Pick(DeviceItemViewModel device)
+    {
+        _picked = true;
+        SelectedDevice = device;
+        RefreshAbsent();
     }
 
     public PathMode PathMode
@@ -91,9 +109,8 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Aktarımın karşı ucu; şu an görünmüyorsa null.</summary>
-    public DeviceItemViewModel? DeviceOf(ITransfer transfer) =>
-        Devices.FirstOrDefault(d => d.DeviceId == transfer.PeerDeviceId);
+    private bool HasLiveTransfer(DeviceItemViewModel device) =>
+        Transfers.Any(t => t.IsActive && t.Transfer.PeerDeviceId == device.DeviceId);
 
     public void ClearFinished()
     {
@@ -110,31 +127,59 @@ public sealed class MainViewModel : ObservableObject
     private void UpsertDevice(DeviceInfo device)
     {
         DeviceItemViewModel? item = Devices.FirstOrDefault(d => d.DeviceId == device.DeviceId);
-        if (item is null) Devices.Add(item = new DeviceItemViewModel(device));
+        if (item is null)
+        {
+            // Sönük duran seçili cihaz geri geldiyse aynı fener yeniden yanar.
+            item = SelectedDevice?.DeviceId == device.DeviceId ? SelectedDevice : new DeviceItemViewModel(device);
+            item.Update(device);
+            item.IsOnline = true;
+            Devices.Add(item);
+        }
         else item.Update(device);
         item.IsTrusted = Session.Node.TrustedDevices.IsTrusted(device.CertFingerprint);
         item.AvatarImage = _avatars.TryGet(device.AvatarTag);
         _avatars.EnsureFetched(device);
-
-        if (SelectedDevice is null) SelectedDevice = item;
         DevicesChanged();
     }
 
     private void RemoveDevice(string deviceId)
     {
         if (Devices.FirstOrDefault(d => d.DeviceId == deviceId) is not { } item) return;
-        bool wasSelected = SelectedDevice == item;
         Devices.Remove(item);
-        if (wasSelected) SelectedDevice = Devices.FirstOrDefault();
+        item.IsOnline = false;
         DevicesChanged();
     }
 
     private void DevicesChanged()
     {
+        EnsureSelection();
+        RefreshAbsent();
         OnPropertyChanged(nameof(NoDevices));
-        OnPropertyChanged(nameof(HasSeveralDevices));
         Stage.Refresh();
         Links.Refresh();
+    }
+
+    /// <summary>
+    /// Seçili cihaz kaybolunca: aktarımı sürüyorsa ya da kullanıcı onu seçtiyse feneri sönük kalır; değilse
+    /// görünen başka bir cihaza geçilir. Görünen yoksa eşleşmiş cihaz sönük bekler, eşleşmemiş olan gider.
+    /// </summary>
+    private void EnsureSelection()
+    {
+        if (SelectedDevice is { } s &&
+            (s.IsOnline || HasLiveTransfer(s) || (s.IsTrusted && (_picked || Devices.Count == 0)))) return;
+        _picked = false;
+        SelectedDevice = Devices.FirstOrDefault();
+    }
+
+    private void RefreshAbsent()
+    {
+        DeviceItemViewModel[] absent = [.. Session.Node.TrustedDevices.All()
+            .Where(t => Devices.All(d => d.DeviceId != t.DeviceId))
+            .OrderBy(t => t.Name, StringComparer.Create(Loc.Culture, true))
+            .Select(t => SelectedDevice?.DeviceId == t.DeviceId ? SelectedDevice
+                : Absent.FirstOrDefault(a => a.DeviceId == t.DeviceId) ?? DeviceItemViewModel.Absent(t))];
+        Absent.ReplaceWith(absent);
+        OnPropertyChanged(nameof(HasAbsent));
     }
 
     /// <summary>Alıcıda yeniden bağlanan oturum, yarım kalan eski kaydın yerine geçer.</summary>
@@ -158,9 +203,12 @@ public sealed class MainViewModel : ObservableObject
         };
         _ticker.Start();
         // Aktarım başlayan cihaz sahneye gelsin; sahnede süren bir aktarım varsa yeri değişmesin.
-        if (item.IsActive && !Transfers.Any(t => t != item && t.IsActive && DeviceOf(t.Transfer) == SelectedDevice) &&
-            DeviceOf(transfer) is { } device)
+        bool busy = SelectedDevice is { } s && Transfers.Any(t => t != item && t.IsActive && t.Transfer.PeerDeviceId == s.DeviceId);
+        if (item.IsActive && !busy && Devices.FirstOrDefault(d => d.DeviceId == transfer.PeerDeviceId) is { } device)
+        {
+            _picked |= item.IsSend;
             SelectedDevice = device;
+        }
         Tick();
     }
 
@@ -177,6 +225,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasFinished));
         OnPropertyChanged(nameof(ActiveCount));
         OnPropertyChanged(nameof(HasActive));
+        EnsureSelection();
         Stage.Refresh();
     }
 
@@ -195,11 +244,14 @@ public sealed class MainViewModel : ObservableObject
     {
         foreach (DeviceItemViewModel d in Devices)
             d.IsTrusted = Session.Node.TrustedDevices.IsTrusted(d.Device.CertFingerprint);
+        if (SelectedDevice is { IsOnline: false } s)
+            s.IsTrusted = Session.Node.TrustedDevices.IsTrusted(s.Device.CertFingerprint);
+        DevicesChanged();
     }
 
     private void RefreshTexts()
     {
-        foreach (DeviceItemViewModel d in Devices) d.RefreshTexts();
+        foreach (DeviceItemViewModel d in Devices.Concat(Absent)) d.RefreshTexts();
         foreach (TransferItemViewModel t in Transfers) t.Refresh();
         Links.RefreshTexts();
         Stage.Refresh();

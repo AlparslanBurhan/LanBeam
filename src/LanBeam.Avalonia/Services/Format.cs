@@ -17,9 +17,19 @@ public static class Format
         _ => $"{Num(bytes / Gb, "0.##")} GB",
     };
 
-    public static string Speed(double bytesPerSecond) => bytesPerSecond >= 1000 * Mb
-        ? Loc.Format("Str_SpeedGbFormat", Num(bytesPerSecond / Gb, "0.00"))
-        : Loc.Format("Str_SpeedFormat", Num(bytesPerSecond / Mb, bytesPerSecond >= 100 * Mb ? "0" : "0.#"));
+    public static string Speed(double bytesPerSecond)
+    {
+        (string value, string unit) = SpeedParts(bytesPerSecond);
+        return $"{value} {unit}";
+    }
+
+    public static (string Value, string Unit) SpeedParts(double bytesPerSecond) => bytesPerSecond >= 1000 * Mb
+        ? (Num(bytesPerSecond / Gb, "0.00"), Loc.Get("Str_SpeedGb"))
+        : (Num(bytesPerSecond / Mb, bytesPerSecond >= 100 * Mb ? "0" : "0.#"), Loc.Get("Str_SpeedMb"));
+
+    /// <summary>"USB4, Ethernet ve Wi-Fi"</summary>
+    public static string List(IReadOnlyList<string> items) => items.Count < 2
+        ? string.Concat(items) : Loc.Format("Str_AndFormat", string.Join(", ", items.SkipLast(1)), items[^1]);
 
     /// <summary>Bağlantının bildirilen hızı; kabloların ve kutuların üstünde yazdığı birimle. Bilinmiyorsa boş.</summary>
     public static string LinkSpeed(long bitsPerSecond) => bitsPerSecond switch
@@ -38,8 +48,12 @@ public static class Format
     public static string Eta(long remainingBytes, double bytesPerSecond)
     {
         if (bytesPerSecond < 1) return "—";
+        return Duration((long)Math.Round(remainingBytes / bytesPerSecond));
+    }
+
+    public static string Duration(long seconds)
+    {
         string sec = Loc.Get("Str_Sec"), min = Loc.Get("Str_Min"), hour = Loc.Get("Str_Hour");
-        long seconds = (long)Math.Round(remainingBytes / bytesPerSecond); // tam sayı bölme: 90 sn "2 dk 30 sn" olmasın
         if (seconds < 60) return $"{seconds} {sec}";
         if (seconds < 3600) return $"{seconds / 60} {min} {seconds % 60} {sec}";
         return $"{seconds / 3600} {hour} {seconds % 3600 / 60} {min}";

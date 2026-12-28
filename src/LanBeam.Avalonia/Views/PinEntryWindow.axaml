@@ -3,13 +3,13 @@
         xmlns:v="using:LanBeam.Ui.Views"
         x:Class="LanBeam.Ui.Views.PinEntryWindow">
     <StackPanel Margin="28,40,28,24" Spacing="14">
-        <TextBlock Classes="title" FontSize="20" Text="{DynamicResource Str_PinEntryTitle}" />
-        <TextBlock x:Name="InfoText" LineHeight="21" />
+        <TextBlock Classes="heading" Text="{DynamicResource Str_PinEntryTitle}" />
+        <TextBlock x:Name="InfoText" LineHeight="22" />
         <TextBox x:Name="PinBox" MaxLength="6" FontSize="34" FontWeight="SemiBold" FontFeatures="+tnum" LetterSpacing="12"
                  TextAlignment="Center" VerticalContentAlignment="Center" Height="68" Margin="0,4"
                  AutomationProperties.Name="{DynamicResource Str_PinEntryTitle}"
                  TextChanged="Pin_TextChanged" />
-        <TextBlock x:Name="AttemptsText" Foreground="{StaticResource Warning}" />
+        <TextBlock x:Name="AttemptsText" Foreground="{DynamicResource Warning}" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,6,0,0">
             <Button Content="{DynamicResource Str_Dismiss}" MinWidth="96" Click="Cancel_Click" />
             <Button x:Name="OkButton" Classes="primary" Content="{DynamicResource Str_Pair}" MinWidth="112" IsEnabled="False"

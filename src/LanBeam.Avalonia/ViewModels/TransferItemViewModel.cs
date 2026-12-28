@@ -9,9 +9,9 @@ using LanBeam.Ui.Session;
 namespace LanBeam.Ui.ViewModels;
 
 /// <summary>Aktarımın tek bir yoldaki satırı.</summary>
-public sealed record LaneRow(LinkKind Kind, bool IsUp, string Name, string Detail)
+/// <param name="Value">Hız; hat koptuysa bunun yerine <paramref name="IsUp"/> false olur ve uyarı yazılır.</param>
+public sealed record LaneRow(LinkKind Kind, bool IsUp, string Name, string Detail, string Value)
 {
-    public BeamLane Sample => new(Kind, IsBroken: !IsUp);
     public bool IsDown => !IsUp;
 }
 
@@ -97,6 +97,9 @@ public sealed class TransferItemViewModel : ObservableObject
     private string WithReason(string key) => Transfer.FailureReason is { Length: > 0 } reason
         ? Loc.Format(key + "Format", reason) : Loc.Get(key);
 
+    /// <summary>Verinin aktığı toplam süre; duraklamalar sayılmaz.</summary>
+    public TimeSpan Elapsed { get; private set; }
+
     /// <summary>Yarım saniyede bir: hız ölçümü ve bağlı özellikler.</summary>
     public void Tick()
     {
@@ -109,6 +112,7 @@ public sealed class TransferItemViewModel : ObservableObject
     internal void Measure(double seconds, Action? measured = null)
     {
         IReadOnlyList<LaneShare> lanes = Transfer.Lanes;
+        if (_measuring && (seconds > 0.2 || !IsMoving)) Elapsed += TimeSpan.FromSeconds(seconds);
         if (!IsMoving || !_measuring)
         {
             // Devamda atlanan parçalar sayaca bir anda eklenir: hız sayılmasın, ölçüm buradan başlasın.
@@ -154,16 +158,16 @@ public sealed class TransferItemViewModel : ObservableObject
         var rows = lanes.Select(l =>
         {
             double speed = LaneSpeed(l);
-            string detail = string.Join("  ·  ", new[]
+            string detail = string.Join(" · ", new[]
             {
-                viaLanes > 0 ? Format.Percent(Math.Round((double)l.Bytes / viaLanes, 2)) : "",
+                viaLanes > 0 ? Loc.Format("Str_ShareFormat", Format.Percent(Math.Round((double)l.Bytes / viaLanes, 2))) : "",
                 Format.Bytes(l.Bytes),
-                !l.IsUp ? Loc.Get("Str_PathDown") : speed > 0 ? Format.Speed(speed) : "",
             }.Where(s => s.Length > 0));
-            return new LaneRow(l.Path.Local.Kind, l.IsUp, Format.LinkName(l.Path.Local.Kind), detail);
+            return new LaneRow(l.Path.Local.Kind, l.IsUp, Format.LinkName(l.Path.Local.Kind), detail,
+                !l.IsUp ? Loc.Get("Str_PathDown") : speed > 0 ? Format.Speed(speed) : "");
         }).ToList();
         if (earlier > total * 0.005 && lanes.Count > 0)
-            rows.Add(new LaneRow(LinkKind.Unknown, true, Loc.Get("Str_EarlierPart"), Format.Bytes(earlier)));
+            rows.Add(new LaneRow(LinkKind.Unknown, true, Loc.Get("Str_EarlierPart"), Format.Bytes(earlier), ""));
         Lanes.ReplaceWith(rows);
 
         RaiseAll();

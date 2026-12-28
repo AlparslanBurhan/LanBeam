@@ -1,34 +1,30 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Zemin ve metin nötrdür. Renk yalnız bağlantı türünü (Controls/BeamView.cs, LinkPalette)
-         ve sorun/uyarı durumunu anlatır; düğmeler renksizdir. -->
-    <SolidColorBrush x:Key="Ground" Color="#0F181E" />
-    <SolidColorBrush x:Key="Surface" Color="#16222A" />
-    <SolidColorBrush x:Key="Raised" Color="#1F2E37" />
-    <SolidColorBrush x:Key="RaisedHover" Color="#293B46" />
-    <SolidColorBrush x:Key="Line" Color="#2B3E49" />
-    <SolidColorBrush x:Key="LineStrong" Color="#5C7685" />
-    <SolidColorBrush x:Key="Ink" Color="#EDF4F7" />
-    <SolidColorBrush x:Key="InkDim" Color="#A6B9C4" />
-    <SolidColorBrush x:Key="Paper" Color="#E6EFF3" />
-    <SolidColorBrush x:Key="PaperHover" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="OnPaper" Color="#0F181E" />
-    <SolidColorBrush x:Key="Problem" Color="#FF8A7A" />
-    <SolidColorBrush x:Key="Warning" Color="#FFA657" />
-    <SolidColorBrush x:Key="Good" Color="#7FDCA4" />
+    <!-- Toprağın üstündeki arayüz. Bağlantı renkleri Scene/ScenePalette.cs içindedir ve yalnız türü anlatır.
+         Temayla değişen renkleri (Ground ... InkDim) Services/Look.cs yazar: DynamicResource ile bağlanır. -->
+    <SolidColorBrush x:Key="Ground" Color="#0A1D29" />
+    <SolidColorBrush x:Key="Surface" Color="#102B3A" />
+    <SolidColorBrush x:Key="Raised" Color="#1D4052" />
+    <SolidColorBrush x:Key="Track" Color="#2B4653" />
+    <SolidColorBrush x:Key="Line" Color="#29424F" />
+    <SolidColorBrush x:Key="LineStrong" Color="#6C8793" />
+    <SolidColorBrush x:Key="InkDim" Color="#A4B8BF" />
+
+    <SolidColorBrush x:Key="Ink" Color="#FDF3E1" />
+    <SolidColorBrush x:Key="Accent" Color="#FFCB73" />
+    <SolidColorBrush x:Key="AccentHover" Color="#FFD88F" />
+    <SolidColorBrush x:Key="OnAccent" Color="#1D1A10" />
+    <SolidColorBrush x:Key="Problem" Color="#FF9A85" />
+    <SolidColorBrush x:Key="Warning" Color="#FFB08F" />
+    <SolidColorBrush x:Key="Good" Color="#6FE3C2" />
 
     <!-- 16x16 çizgi simgeler -->
-    <StreamGeometry x:Key="IconFile">M4,1.5 H9.5 L13,5 V14.5 H4 Z M9.5,1.5 V5 H13</StreamGeometry>
-    <StreamGeometry x:Key="IconFolder">M1.5,13 V3.5 H6 L7.5,5.5 H14.5 V13 Z</StreamGeometry>
     <StreamGeometry x:Key="IconUp">M8,14 V2.5 M3,7.5 L8,2.5 L13,7.5</StreamGeometry>
     <StreamGeometry x:Key="IconDown">M8,2 V13.5 M3,8.5 L8,13.5 L13,8.5</StreamGeometry>
-    <StreamGeometry x:Key="IconPause">M5.5,3 V13 M10.5,3 V13</StreamGeometry>
-    <StreamGeometry x:Key="IconPlay">M5,3 L12.5,8 L5,13 Z</StreamGeometry>
     <StreamGeometry x:Key="IconClose">M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5</StreamGeometry>
     <StreamGeometry x:Key="IconCheck">M2.5,8.5 L6.5,12.5 L13.5,4</StreamGeometry>
     <StreamGeometry x:Key="IconWarning">M8,2 L14.8,13.8 H1.2 Z M8,6.5 V9.8 M8,11.6 V12</StreamGeometry>
     <StreamGeometry x:Key="IconProblem">M5.2,1.5 H10.8 L14.5,5.2 V10.8 L10.8,14.5 H5.2 L1.5,10.8 V5.2 Z M8,4.8 V8.8 M8,11 V11.4</StreamGeometry>
     <StreamGeometry x:Key="IconInfo">M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,7.2 V11.4 M8,4.6 V5</StreamGeometry>
-    <StreamGeometry x:Key="IconLock">M3.5,7 H12.5 V14 H3.5 Z M5.3,7 V4.8 A2.7,2.7 0 0 1 10.7,4.8 V7</StreamGeometry>
 </ResourceDictionary>
