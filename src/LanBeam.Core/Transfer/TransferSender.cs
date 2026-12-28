@@ -172,7 +172,8 @@ public sealed class TransferSender
             channel = new JsonChannel(control);
 
             await channel.SendAsync(MessageTypes.Hello, new HelloMessage(
-                ProtocolConstants.ProtocolVersion, ConnectionPurpose.Control, _deviceId, _deviceName(), MultiPath: true), ct)
+                ProtocolConstants.ProtocolVersion, ConnectionPurpose.Control, _deviceId, _deviceName(), MultiPath: true,
+                Pairing: ProtocolConstants.PairingVersion), ct)
                 .ConfigureAwait(false);
 
             ReceivedMessage ack = await ReceiveOrThrowAsync(channel, ct).ConfigureAwait(false);
@@ -199,9 +200,14 @@ public sealed class TransferSender
             bool theyTrustUs = ackBody.Trusted;
             bool weTrustThem = _trust.IsTrusted(peerFp);
 
+            if (!(theyTrustUs && weTrustThem) && ackBody.Pairing < ProtocolConstants.PairingVersion)
+                throw new InvalidOperationException(
+                    $"'{ackBody.DeviceName}' güvenli eşleştirmeyi desteklemeyen eski bir LanBeam kullanıyor. " +
+                    "İki cihazı da LanBeam 0.5.0'a güncelleyin.");
+
             if (!theyTrustUs)
             {
-                // Alıcı challenge gönderecek.
+                // Eşleştirmeyi alıcı başlatır.
                 handle.SetState(TransferState.Pairing);
                 await RunSenderPairingAsync(channel, peerFp, ackBody, interaction, ct).ConfigureAwait(false);
             }
@@ -639,63 +645,47 @@ public sealed class TransferSender
     private async Task RunSenderPairingAsync(JsonChannel channel, string peerFp, HelloAckMessage peer,
         ISendInteraction interaction, CancellationToken ct)
     {
-        string? pin = null;
-        byte[]? lastSenderNonce = null;
-        byte[]? lastReceiverNonce = null;
+        // Deneme sayısını bu uç da kendisi sayar: sahte bir alıcı sınırsız PIN isteyip her seferinde bir tahmin sınayamasın.
+        for (int attemptsLeft = PairingExchange.MaxAttempts; attemptsLeft > 0; attemptsLeft--)
+        {
+            PairingRound1 start = (await ReceiveAsync(MessageTypes.PairingStart).ConfigureAwait(false)).As<PairingRound1>();
 
-        while (true)
+            // WaitAsync: iptal, kullanıcı PIN penceresini kapatana kadar beklemesin.
+            string? pin = await interaction.RequestPinAsync(peer.DeviceName, attemptsLeft, ct)
+                .WaitAsync(ct).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(pin))
+                throw new OperationCanceledException("Eşleştirme kullanıcı tarafından iptal edildi.");
+
+            var exchange = new PairingExchange(isSender: true, pin, _ownFingerprint, peerFp);
+            PairingRound1 round1 = exchange.CreateRound1();
+            exchange.AcceptRound1(start);
+            await channel.SendAsync(MessageTypes.PairingAnswer,
+                new PairingAnswerMessage(round1, exchange.CreateRound2()), ct).ConfigureAwait(false);
+
+            exchange.AcceptRound2((await ReceiveAsync(MessageTypes.PairingReply).ConfigureAwait(false)).As<PairingValue>());
+            await channel.SendAsync(MessageTypes.PairingConfirm,
+                new PairingConfirmMessage(exchange.Confirmation), ct).ConfigureAwait(false);
+
+            ReceivedMessage result = await ReceiveAsync(MessageTypes.PairingOk, MessageTypes.PairingFail).ConfigureAwait(false);
+            if (result.Type == MessageTypes.PairingFail)
+                continue;
+            if (!exchange.VerifyConfirmation(result.As<PairingConfirmMessage>().Tag))
+                throw new InvalidOperationException(
+                    "Karşı taraf doğrulanamadı (araya girme girişimi olabilir). Transfer durduruldu.");
+
+            _trust.AddOrUpdate(peer.DeviceId, peer.DeviceName, peerFp);
+            return;
+        }
+        throw new InvalidOperationException("PIN 3 kez yanlış girildi. Eşleştirme reddedildi.");
+
+        async Task<ReceivedMessage> ReceiveAsync(params string[] expected)
         {
             ReceivedMessage msg = await ReceiveOrThrowAsync(channel, ct).ConfigureAwait(false);
-
-            switch (msg.Type)
-            {
-                case MessageTypes.PairingChallenge:
-                {
-                    PairingChallengeMessage challenge = msg.As<PairingChallengeMessage>();
-                    // WaitAsync: iptal, kullanıcı PIN penceresini kapatana kadar beklemesin.
-                    pin = await interaction.RequestPinAsync(peer.DeviceName, challenge.AttemptsLeft, ct)
-                        .WaitAsync(ct).ConfigureAwait(false);
-                    if (string.IsNullOrWhiteSpace(pin))
-                        throw new OperationCanceledException("Eşleştirme kullanıcı tarafından iptal edildi.");
-
-                    lastReceiverNonce = Convert.FromBase64String(challenge.VerifierNonceBase64);
-                    lastSenderNonce = PairingMath.GenerateNonce();
-                    byte[] proof = PairingMath.ComputeProof(pin, _ownFingerprint, peerFp,
-                        lastSenderNonce, lastReceiverNonce);
-
-                    await channel.SendAsync(MessageTypes.PairingProof, new PairingProofMessage(
-                        Convert.ToBase64String(lastSenderNonce), Convert.ToBase64String(proof)), ct)
-                        .ConfigureAwait(false);
-                    break;
-                }
-
-                case MessageTypes.PairingOk:
-                {
-                    if (pin is null || lastSenderNonce is null || lastReceiverNonce is null)
-                        throw new InvalidDataException("Beklenmeyen eşleştirme onayı.");
-
-                    byte[] theirProof = Convert.FromBase64String(msg.As<PairingOkMessage>().ProofBase64);
-                    byte[] expected = PairingMath.ComputeProof(pin, peerFp, _ownFingerprint,
-                        lastReceiverNonce, lastSenderNonce);
-                    if (!PairingMath.VerifyProof(expected, theirProof))
-                        throw new InvalidOperationException(
-                            "Karşı taraf doğrulanamadı (araya girme girişimi olabilir). Transfer durduruldu.");
-
-                    _trust.AddOrUpdate(peer.DeviceId, peer.DeviceName, peerFp);
-                    return;
-                }
-
-                case MessageTypes.PairingFail:
-                {
-                    PairingFailMessage fail = msg.As<PairingFailMessage>();
-                    if (fail.AttemptsLeft <= 0)
-                        throw new InvalidOperationException("PIN 3 kez yanlış girildi. Eşleştirme reddedildi.");
-                    break; // yeni challenge gelecek
-                }
-
-                default:
-                    throw new InvalidDataException($"Eşleştirme sırasında beklenmeyen mesaj: {msg.Type}");
-            }
+            if (msg.Type == MessageTypes.Error)
+                throw new InvalidOperationException(msg.As<ErrorMessage>().Message);
+            return expected.Contains(msg.Type)
+                ? msg
+                : throw new InvalidDataException($"Eşleştirme sırasında beklenmeyen mesaj: {msg.Type}");
         }
     }
 

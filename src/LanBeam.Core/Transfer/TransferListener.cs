@@ -29,13 +29,11 @@ public sealed class TransferListener : IDisposable
 
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PairingResponseTimeout = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan PairingCooldown = TimeSpan.FromSeconds(3);
 
     private readonly ConcurrentDictionary<string, ReceiveSession> _sessions = new();
     private readonly ConcurrentDictionary<string, SessionControl> _controls = new();
     private readonly SemaphoreSlim _connectionSlots = new(ProtocolConstants.MaxConcurrentConnections);
-    private readonly ConcurrentDictionary<string, bool> _pairingInProgressByIp = new();
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _recentPairingByIp = new();
+    private readonly PairingThrottle _pairingThrottle = new(TimeProvider.System);
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
 
@@ -189,8 +187,19 @@ public sealed class TransferListener : IDisposable
         string remoteIp, CancellationToken ct)
     {
         bool trusted = _trust.IsTrusted(peerFp);
+        bool canPair = hello.Pairing >= ProtocolConstants.PairingVersion;
+        if (!trusted && !canPair)
+        {
+            // HelloAck yerine: 0.4.x hata metnini yalnız bu adımda gösterir.
+            await channel.SendAsync(MessageTypes.Error, new ErrorMessage(
+                "Bu LanBeam sürümü güvenli eşleştirmeyi desteklemiyor. İki cihazı da LanBeam 0.5.0'a güncelleyin."), ct)
+                .ConfigureAwait(false);
+            return;
+        }
+
         await channel.SendAsync(MessageTypes.HelloAck,
-            new HelloAckMessage(_deviceId, _deviceName(), trusted, MultiPath: true), ct).ConfigureAwait(false);
+            new HelloAckMessage(_deviceId, _deviceName(), trusted, MultiPath: true,
+                ProtocolConstants.PairingVersion), ct).ConfigureAwait(false);
 
         if (!trusted && !await RunReceiverPairingAsync(channel, hello, peerFp, remoteIp, ct).ConfigureAwait(false))
             return;
@@ -208,6 +217,13 @@ public sealed class TransferListener : IDisposable
             switch (msg.Type)
             {
                 case MessageTypes.PairingRequired:
+                    if (!canPair)
+                    {
+                        // 0.4.x bu adımda hata mesajını çözmez, tanımadığı mesajın tipini ekrana yazar:
+                        // "Eşleştirme sırasında beklenmeyen mesaj: ..."
+                        await channel.SendAsync("iki cihazı da LanBeam 0.5.0'a güncelleyin", ct).ConfigureAwait(false);
+                        return;
+                    }
                     if (!await RunReceiverPairingAsync(channel, hello, peerFp, remoteIp, ct).ConfigureAwait(false))
                         return;
                     break;
@@ -229,39 +245,37 @@ public sealed class TransferListener : IDisposable
     private async Task<bool> RunReceiverPairingAsync(JsonChannel channel, HelloMessage hello,
         string peerFp, string remoteIp, CancellationToken ct)
     {
-        // PIN penceresi seli koruması: aynı IP için aynı anda tek bekleyen pencere + kısa cooldown.
-        // Eşleşmemiş bir cihazın ekranı PIN pencereleriyle boğmasını engeller.
-        if (!_pairingInProgressByIp.TryAdd(remoteIp, true))
+        if (!_pairingThrottle.TryStart(remoteIp, out TimeSpan wait))
+        {
+            await channel.SendAsync(MessageTypes.Error, new ErrorMessage(
+                $"Karşı cihaz çok sık eşleştirme isteği aldı. {Math.Ceiling(wait.TotalSeconds)} saniye sonra yeniden deneyin."), ct)
+                .ConfigureAwait(false);
             return false;
+        }
 
+        bool paired = false;
         try
         {
-            if (_recentPairingByIp.TryGetValue(remoteIp, out DateTimeOffset last) &&
-                DateTimeOffset.UtcNow - last < PairingCooldown)
-            {
-                return false;
-            }
-
             // Bilinen bir cihazın DeviceId'si farklı bir parmak iziyle geliyorsa kullanıcıyı uyar
             // (kimlik değişmiş olabilir — sabitleme sinyali).
             TrustedDevice? knownById = _trust.FindByDeviceId(hello.DeviceId);
             bool fingerprintChanged = knownById is not null &&
                 !string.Equals(knownById.CertFingerprint, peerFp, StringComparison.OrdinalIgnoreCase);
 
-            return await RunPairingLoopAsync(channel, hello, peerFp, fingerprintChanged, ct)
+            paired = await RunPairingLoopAsync(channel, hello, peerFp, fingerprintChanged, ct)
                 .ConfigureAwait(false);
+            return paired;
         }
         finally
         {
-            _recentPairingByIp[remoteIp] = DateTimeOffset.UtcNow;
-            _pairingInProgressByIp.TryRemove(remoteIp, out _);
+            _pairingThrottle.Finish(remoteIp, paired);
         }
     }
 
     private async Task<bool> RunPairingLoopAsync(JsonChannel channel, HelloMessage hello,
         string peerFp, bool fingerprintChanged, CancellationToken ct)
     {
-        string pin = PairingMath.GeneratePin();
+        string pin = PairingExchange.GeneratePin();
         var prompt = new PairingPrompt
         {
             Pin = pin,
@@ -270,46 +284,39 @@ public sealed class TransferListener : IDisposable
         };
         PairingStarted?.Invoke(prompt);
 
-        // Karşı taraf makul sürede PIN kanıtı göndermezse bağlantı yuvasını serbest bırak.
+        // Karşı taraf makul sürede yanıt vermezse bağlantı yuvasını serbest bırak.
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, prompt.CancellationToken);
         linked.CancelAfter(PairingResponseTimeout);
 
         try
         {
-            for (int attemptsLeft = PairingMath.MaxAttempts; attemptsLeft >= 1; attemptsLeft--)
+            for (int attempt = 0; attempt < PairingExchange.MaxAttempts; attempt++)
             {
-                byte[] verifierNonce = PairingMath.GenerateNonce();
-                await channel.SendAsync(MessageTypes.PairingChallenge, new PairingChallengeMessage(
-                    Convert.ToBase64String(verifierNonce), attemptsLeft), linked.Token).ConfigureAwait(false);
+                var exchange = new PairingExchange(isSender: false, pin, _ownFingerprint, peerFp);
+                await channel.SendAsync(MessageTypes.PairingStart, exchange.CreateRound1(), linked.Token).ConfigureAwait(false);
 
                 ReceivedMessage? msg = await channel.ReceiveAsync(linked.Token).ConfigureAwait(false);
-                if (msg is null || msg.Type != MessageTypes.PairingProof)
-                {
-                    prompt.Complete(false);
-                    return false;
-                }
+                if (msg?.Type != MessageTypes.PairingAnswer) break;
+                PairingAnswerMessage answer = msg.As<PairingAnswerMessage>();
+                exchange.AcceptRound1(answer.Round1);
+                PairingValue reply = exchange.CreateRound2();
+                exchange.AcceptRound2(answer.Round2);
+                await channel.SendAsync(MessageTypes.PairingReply, reply, linked.Token).ConfigureAwait(false);
 
-                PairingProofMessage proofMsg = msg.As<PairingProofMessage>();
-                byte[] proverNonce = Convert.FromBase64String(proofMsg.ProverNonceBase64);
-                byte[] proof = Convert.FromBase64String(proofMsg.ProofBase64);
-                byte[] expected = PairingMath.ComputeProof(pin, peerFp, _ownFingerprint,
-                    proverNonce, verifierNonce);
-
-                if (PairingMath.VerifyProof(expected, proof))
+                // Kendi onayımız, gönderenin onayı doğrulanmadan yollanmaz: yoksa tahmini sayılmadan sınanırdı.
+                msg = await channel.ReceiveAsync(linked.Token).ConfigureAwait(false);
+                if (msg?.Type != MessageTypes.PairingConfirm) break;
+                if (exchange.VerifyConfirmation(msg.As<PairingConfirmMessage>().Tag))
                 {
-                    byte[] ourProof = PairingMath.ComputeProof(pin, _ownFingerprint, peerFp,
-                        verifierNonce, proverNonce);
                     await channel.SendAsync(MessageTypes.PairingOk,
-                        new PairingOkMessage(Convert.ToBase64String(ourProof)), linked.Token)
-                        .ConfigureAwait(false);
+                        new PairingConfirmMessage(exchange.Confirmation), linked.Token).ConfigureAwait(false);
 
                     _trust.AddOrUpdate(hello.DeviceId, hello.DeviceName, peerFp);
                     prompt.Complete(true);
                     return true;
                 }
 
-                await channel.SendAsync(MessageTypes.PairingFail,
-                    new PairingFailMessage(attemptsLeft - 1), linked.Token).ConfigureAwait(false);
+                await channel.SendAsync(MessageTypes.PairingFail, linked.Token).ConfigureAwait(false);
             }
 
             prompt.Complete(false);

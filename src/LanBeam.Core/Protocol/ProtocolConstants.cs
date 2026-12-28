@@ -5,6 +5,12 @@ public static class ProtocolConstants
 {
     public const int ProtocolVersion = 1;
 
+    /// <summary>
+    /// Eşleştirme yönteminin sürümü (1 = J-PAKE, 0.5.0+). Ayrı tutulur: <see cref="ProtocolVersion"/> yükselirse
+    /// 0.4.x ile zaten eşleşmiş cihazlar da aktarım yapamaz.
+    /// </summary>
+    public const int PairingVersion = 1;
+
     /// <summary>Veri kanallarında dosyaların bölündüğü parça boyutu.</summary>
     public const int ChunkSize = 16 * 1024 * 1024;
 

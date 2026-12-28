@@ -7,8 +7,11 @@ public static class MessageTypes
     public const string HelloAck = "hello-ack";
 
     public const string PairingRequired = "pairing-required";
-    public const string PairingChallenge = "pairing-challenge";
-    public const string PairingProof = "pairing-proof";
+    // Sıra: start (alıcı) → answer (gönderen, PIN girildi) → reply (alıcı) → confirm (gönderen) → ok ya da fail (alıcı)
+    public const string PairingStart = "pairing-start";
+    public const string PairingAnswer = "pairing-answer";
+    public const string PairingReply = "pairing-reply";
+    public const string PairingConfirm = "pairing-confirm";
     public const string PairingOk = "pairing-ok";
     public const string PairingFail = "pairing-fail";
 
@@ -37,6 +40,7 @@ public static class ConnectionPurpose
 
 /// <param name="MultiPath">Gönderen, yolu kopan oturumu öbür yoldan sürdürebilir (0.5.0+). Eski sürüm alanı yok sayar.</param>
 /// <param name="Lane">Veri bağlantısının ait olduğu yolun sırası.</param>
+/// <param name="Pairing">Desteklenen eşleştirme sürümü; 0 = PAKE öncesi (0.4.x).</param>
 public sealed record HelloMessage(
     int ProtocolVersion,
     string Purpose,
@@ -45,9 +49,10 @@ public sealed record HelloMessage(
     string? SessionId = null,
     string? DataToken = null,
     bool MultiPath = false,
-    int Lane = 0);
+    int Lane = 0,
+    int Pairing = 0);
 
-public sealed record HelloAckMessage(string DeviceId, string DeviceName, bool Trusted, bool MultiPath = false);
+public sealed record HelloAckMessage(string DeviceId, string DeviceName, bool Trusted, bool MultiPath = false, int Pairing = 0);
 
 /// <param name="Modified">Kaynağın son yazılma zamanı (UTC tick); aynı boyutta değişen içerik resume'da birleştirilmesin.</param>
 public sealed record FileEntry(int Id, string RelativePath, long Size, long Modified = 0);
@@ -78,13 +83,15 @@ public sealed record ResendMessage(List<ChunkRef> Chunks);
 
 public sealed record ChunkRef(int FileId, long Offset, int Length);
 
-public sealed record PairingChallengeMessage(string VerifierNonceBase64, int AttemptsLeft);
+/// <summary>J-PAKE grup elemanı ve üssünü bilme ispatı.</summary>
+public sealed record PairingValue(byte[] Value, byte[] Commitment, byte[] Response);
 
-public sealed record PairingProofMessage(string ProverNonceBase64, string ProofBase64);
+public sealed record PairingRound1(PairingValue X1, PairingValue X2);
 
-public sealed record PairingOkMessage(string ProofBase64);
+public sealed record PairingAnswerMessage(PairingRound1 Round1, PairingValue Round2);
 
-public sealed record PairingFailMessage(int AttemptsLeft);
+/// <summary>Anahtar onayı: gönderen "confirm", alıcı "ok" ile yollar.</summary>
+public sealed record PairingConfirmMessage(byte[] Tag);
 
 public sealed record ErrorMessage(string Message);
 
